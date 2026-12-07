@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GaoLLC试卷网</title>
+  <style>
+    :root { --bg:#f4f6fb; --surface:#fff; --border:#e3e8f0; --text:#1f2937; --muted:#6b7280; --primary:#2f5fd7; --primary-dark:#2249ab; --primary-soft:#eaf0ff; --danger:#c0392b; --radius:12px; --shadow:0 2px 10px rgba(31,45,80,.06); }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif; font-size:14px; line-height:1.6; }
+    a { color:var(--primary); }
+    .hidden { display:none!important; }
+    .muted { color:var(--muted); }
+    .small { font-size:12px; }
+    .input { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text); font-size:14px; outline:none; }
+    .input:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft); }
+    .field-label { display:block; margin:14px 0 6px; color:var(--muted); font-size:13px; }
+    .btn { border:1px solid transparent; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; font-family:inherit; transition:background .15s,border-color .15s; }
+    .btn-primary { background:var(--primary); color:#fff; }
+    .btn-primary:hover { background:var(--primary-dark); }
+    .btn-ghost { background:#fff; border-color:var(--border); color:var(--text); }
+    .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+    .btn-block { width:100%; }
+    .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .login-page { background:#fff; }
+    .login-shell { display:grid; grid-template-columns:1fr 1fr; min-height:100vh; }
+    .brand-panel { background:#2f4fc4; color:#fff; padding:64px 56px; display:flex; flex-direction:column; justify-content:center; }
+    .brand-mark { width:72px; height:72px; border-radius:16px; background:#fff; color:#2f4fc4; display:flex; align-items:center; justify-content:center; font-size:38px; font-weight:700; margin-bottom:32px; }
+    .brand-mark.small { width:30px; height:30px; font-size:16px; border-radius:8px; margin:0; display:inline-flex; }
+    .brand-panel h1 { margin:0 0 8px; font-size:38px; font-weight:600; }
+    .brand-tagline { margin:0; color:#c7d5f5; font-size:20px; }
+    .brand-lines { display:flex; gap:8px; margin:32px 0; }
+    .brand-lines span { width:40px; height:4px; border-radius:2px; background:#8fa8f0; }
+    .brand-lines span:nth-child(2) { background:#9db8f0; }
+    .brand-lines span:nth-child(3) { background:#cbdaf8; }
+    .brand-foot { margin:0; color:#c7d5f5; font-size:14px; }
+    .login-panel { display:flex; align-items:center; justify-content:center; padding:40px 24px; }
+    .login-card { width:100%; max-width:480px; }
+    .login-card h2 { margin:0; font-size:30px; font-weight:600; }
+    .login-card>.muted { margin:6px 0 30px; }
+    .login-card .input { padding:15px 14px; }
+    .login-card .btn-primary { margin-top:24px; padding:15px; }
+    .error { color:var(--danger); min-height:22px; margin-top:8px; font-size:13px; }
+    .login-hint { text-align:center; margin:18px 0 0; color:var(--muted); font-size:13px; }
+    .topbar { height:64px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 28px; gap:24px; position:sticky; top:0; z-index:10; }
+    .topbar-brand { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:600; color:var(--text); text-decoration:none; white-space:nowrap; }
+    .topbar-search { display:flex; gap:8px; flex:1; max-width:520px; }
+    .topbar-search .input { min-width:0; }
+    .topbar-search .btn { white-space:nowrap; flex:0 0 auto; }
+    .topbar-user { display:flex; align-items:center; gap:10px; white-space:nowrap; color:var(--muted); }
+    .app-shell { display:grid; grid-template-columns:248px 1fr; min-height:calc(100vh - 64px); }
+    .sidebar { background:var(--surface); border-right:1px solid var(--border); padding:24px 18px; }
+    .side-card { margin-bottom:24px; }
+    .side-card h3 { margin:0 0 12px; font-size:15px; font-weight:600; }
+    .side-card .btn { margin-top:14px; }
+    .update-list { display:flex; flex-direction:column; gap:12px; }
+    .update-item { border-left:3px solid var(--primary); padding-left:10px; }
+    .update-item time { display:block; color:var(--muted); font-size:12px; }
+    .update-item p { margin:2px 0 0; font-size:13px; }
+    .main-content { padding:28px 32px 60px; }
+    .page-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+    .page-heading h1 { margin:0; font-size:22px; font-weight:600; }
+    .page-heading p { margin:4px 0 0; font-size:13px; }
+    .paper-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(268px,1fr)); gap:18px; }
+    .paper-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:10px; }
+    .paper-card:hover { border-color:#b9c9ee; }
+    .paper-title { margin:0; font-size:16px; font-weight:600; line-height:1.4; }
+    .paper-meta { display:flex; flex-wrap:wrap; gap:8px 16px; color:var(--muted); font-size:13px; }
+    .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; background:var(--primary-soft); color:var(--primary); }
+    .badge.hidden-badge { background:#fdf0e9; color:#a6521c; }
+    .paper-card .btn { margin-top:auto; align-self:flex-start; }
+    .empty-state { text-align:center; padding:80px 20px; color:var(--muted); }
+    .empty-icon { font-size:40px; color:#c9d2e3; }
+    .viewer-page { display:flex; flex-direction:column; min-height:100vh; }
+    .viewer-topbar { justify-content:space-between; }
+    .topbar-left { display:flex; align-items:center; gap:16px; min-width:0; }
+    .viewer-title { font-size:16px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .viewer-info { display:flex; flex-wrap:wrap; gap:32px; background:var(--surface); border-bottom:1px solid var(--border); padding:12px 28px; }
+    .info-item { font-size:13px; }
+    .info-label { color:var(--muted); margin-right:8px; }
+    .viewer-toolbar { display:flex; align-items:center; justify-content:space-between; padding:14px 28px; }
+    .pager { display:flex; align-items:center; gap:14px; }
+    .page-indicator { color:var(--muted); }
+    .page-indicator b { color:var(--text); }
+    .viewer-stage { flex:1; display:flex; justify-content:center; padding:0 28px 12px; }
+    .image-frame { position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; min-height:420px; display:flex; align-items:center; justify-content:center; width:100%; max-width:1000px; }
+    .image-frame img { max-width:100%; max-height:calc(100vh - 300px); object-fit:contain; display:block; }
+    .image-loading { position:absolute; color:var(--muted); }
+    .viewer-foot { text-align:center; margin:0 0 18px; font-size:12px; }
+    @media (max-width:860px) {
+      .login-shell { grid-template-columns:1fr; }
+      .brand-panel { padding:36px 24px; }
+      .app-shell { grid-template-columns:1fr; }
+      .sidebar { border-right:none; border-bottom:1px solid var(--border); }
+      .topbar { flex-wrap:wrap; height:auto; padding:12px 16px; }
+      .topbar-search { order:3; max-width:none; width:100%; }
+      .main-content { padding:20px 16px 40px; }
+      .viewer-info { padding:10px 16px; gap:16px; }
+      .viewer-toolbar { padding:12px 16px; }
+      .viewer-stage { padding:0 16px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="view-login" class="view login-shell login-page">
+  <section class="brand-panel">
+    <div class="brand-mark">G</div>
+    <h1>GaoLLC试卷网</h1>
+    <p class="brand-tagline">欢迎回来</p>
+    <div class="brand-lines"><span></span><span></span><span></span></div>
+    <p class="brand-foot">GaoLLCWEB试卷资源管理平台</p>
+  </section>
+  <section class="login-panel">
+    <form class="login-card" id="loginForm" novalidate>
+      <h2>登录</h2>
+      <p class="muted">欢迎登入 GaoLLC试卷网</p>
+      <label class="field-label" for="account">账号</label>
+      <input class="input" id="account" type="text" autocomplete="username" value="user">
+      <label class="field-label" for="password">密码</label>
+      <input class="input" id="password" type="password" autocomplete="current-password" placeholder="请输入密码">
+      <div class="error" id="loginError" role="alert"></div>
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录</button>
+      <p class="login-hint">无法登入？联系 <a href="mailto:3666134691@qq.com">3666134691@qq.com</a></p>
+    </form>
+  </section>
+</div>
+
+<div id="view-home" class="view hidden">
+  <header class="topbar">
+    <div class="topbar-brand"><span class="brand-mark small">G</span> GaoLLC试卷网</div>
+    <div class="topbar-search">
+      <input class="input" id="keyword" type="search" placeholder="搜索试卷名称或学科关键词">
+      <button class="btn btn-primary" id="searchBtn">搜索</button>
+    </div>
+    <div class="topbar-user">
+      <span id="welcomeHome">欢迎您</span>
+      <button class="btn btn-ghost" id="logoutBtn">退出</button>
+    </div>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <section class="side-card">
+        <h3>试卷查询</h3>
+        <label class="field-label" for="subjectSelect">选择学科</label>
+        <select class="input" id="subjectSelect"><option value="">全部学科</option></select>
+        <button class="btn btn-primary btn-block" id="queryBtn">查询</button>
+      </section>
+      <section class="side-card">
+        <h3>更新贴</h3>
+        <div class="update-list" id="updateList"></div>
+      </section>
+    </aside>
+    <main class="main-content">
+      <div class="page-heading">
+        <div>
+          <h1 id="listTitle">最近的试卷</h1>
+          <p class="muted" id="listSubtitle">共 0 份试卷</p>
+        </div>
+        <button class="btn btn-ghost hidden" id="clearBtn">清除筛选</button>
+      </div>
+      <div class="paper-grid" id="paperGrid"></div>
+      <div class="empty-state hidden" id="emptyState">
+        <div class="empty-icon">∅</div>
+        <p>没有找到符合条件的试卷</p>
+        <p class="muted small">换个关键词或学科试试</p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="view-viewer" class="view viewer-page hidden">
+  <header class="topbar viewer-topbar">
+    <div class="topbar-left">
+      <button class="btn btn-ghost" id="backBtn">← 返回</button>
+      <span class="viewer-title" id="paperName">试卷预览</span>
+    </div>
+    <div class="topbar-user">
+      <span id="welcomeViewer">欢迎您</span>
+      <button class="btn btn-ghost" id="homeBtn">主页</button>
+      <button class="btn btn-ghost" id="viewerLogoutBtn">退出</button>
+    </div>
+  </header>
+  <div class="viewer-info">
+    <div class="info-item"><span class="info-label">学科</span><span id="infoSubject">-</span></div>
+    <div class="info-item"><span class="info-label">日期</span><span id="infoDate">-</span></div>
+    <div class="info-item"><span class="info-label">得分</span><span id="infoScore">-</span></div>
+    <div class="info-item"><span class="info-label">编号</span><span id="infoId">-</span></div>
+  </div>
+  <div class="viewer-toolbar">
+    <div class="pager">
+      <button class="btn btn-ghost" id="prevBtn">上一页</button>
+      <span class="page-indicator">第 <b id="pageNow">1</b> 张 / 共 <b id="pageTotal">1</b> 张</span>
+      <button class="btn btn-ghost" id="nextBtn">下一页</button>
+    </div>
+    <button class="btn btn-primary" id="downloadBtn">下载本页</button>
+  </div>
+  <main class="viewer-stage">
+    <div class="image-frame">
+      <img id="paperImage" alt="试卷图片">
+      <div class="image-loading hidden" id="imageLoading">图片加载中…</div>
+    </div>
+  </main>
+  <p class="viewer-foot muted">提示：图片使用网络地址加载；若浏览器阻止下载，将自动在新标签页打开。</p>
+</div>
+
+<script>
+/* DATA_START */
+var EXAM_DATA = {
+  "generatedAt": "2026-12-07 21:19:10",
+  "source": "桌面/试卷清单.docx",
+  "papers": [
+    {
+      "id": "1",
+      "name": "12.7周测5",
+      "subject": "英语",
+      "images": [
+        "https://s41.ax1x.com/2026/12/07/puS992T.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9CxU.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9Fr4.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9kqJ.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9EZ9.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9VaR.jpg"
+      ],
+      "pages": 6,
+      "visible": "Y",
+      "score": "未知",
+      "date": "2026-12-7"
+    }
+  ],
+  "updates": [
+    {
+      "time": "2026-12-07 21:19:10",
+      "text": "试卷清单已更新：无新增试卷；删除 3 份：高二语文期中、初三英语模拟、内部测试卷（管理员可见）；修改 1 份：12.7周测5（name、subject、images、pages、score、date）"
+    },
+    {
+      "time": "2026-12-07 20:41:02",
+      "text": "试卷清单已更新：新增 4 份：高一数学月考（上）、高二语文期中、初三英语模拟、内部测试卷（管理员可见）"
+    }
+  ]
+};
+/* DATA_END */
+
+(function () {
+  'use strict';
+
+  var PASSWORDS = { User: '123456', root: 'ssz584521' };
+  var SESSION_KEY = 'gaollc_session';
+  var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
+  var papers = (EXAM_DATA && EXAM_DATA.papers) || [];
+  var updates = (EXAM_DATA && EXAM_DATA.updates) || [];
+  var subjectsLoaded = false;
+
+  function $(id) { return document.getElementById(id); }
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function isAdmin() { return String(state.account || '').toLowerCase() === 'root'; }
+  function visiblePapers() {
+    return papers.filter(function (p) { return isAdmin() || String(p.visible || 'Y').toUpperCase() !== 'N'; });
+  }
+  function placeholderImage(name, page) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">' +
+      '<rect width="900" height="1200" fill="#f8fafc"/>' +
+      '<rect x="24" y="24" width="852" height="1152" fill="#fff" stroke="#d8e0ee" stroke-width="2"/>' +
+      '<text x="450" y="560" text-anchor="middle" font-family="Microsoft YaHei,sans-serif" font-size="42" fill="#9aa8bf">试卷图片预览</text>' +
+      '<text x="450" y="630" text-anchor="middle" font-family="Microsoft YaHei,sans-serif" font-size="26" fill="#b3bfd0">' + escapeHtml(name || '') + '</text>' +
+      '<text x="450" y="680" text-anchor="middle" font-family="Microsoft YaHei,sans-serif" font-size="26" fill="#b3bfd0">第 ' + (page || 1) + ' 张</text>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function persist() {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ account: state.account, loginAt: new Date().toISOString() })); } catch (e) {}
+  }
+  function unpersist() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  function restore() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (saved && saved.account) state.account = saved.account;
+    } catch (e) {}
+  }
+
+  function show(view) {
+    state.view = view;
+    ['login', 'home', 'viewer'].forEach(function (name) {
+      $('view-' + name).classList.toggle('hidden', name !== view);
+    });
+    $('welcomeHome').textContent = '欢迎您 ' + (state.account || '');
+    $('welcomeViewer').textContent = '欢迎您 ' + (state.account || '');
+    if (view === 'home') renderHome();
+    if (view === 'viewer') renderViewer();
+    if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function loadSubjects() {
+    if (subjectsLoaded) return;
+    subjectsLoaded = true;
+    var names = [];
+    visiblePapers().forEach(function (p) {
+      if (p.subject && names.indexOf(p.subject) === -1) names.push(p.subject);
+    });
+    names.sort().forEach(function (name) {
+      var option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      $('subjectSelect').appendChild(option);
+    });
+  }
+
+  function renderUpdates() {
+    $('updateList').innerHTML = updates.length
+      ? updates.slice(0, 6).map(function (item) {
+          return '<div class="update-item"><time>' + escapeHtml(item.time || '') + '</time>' +
+            '<p>' + escapeHtml(item.text || '') + '</p></div>';
+        }).join('')
+      : '<p class="muted small">暂无更新记录</p>';
+  }
+
+  function renderHome() {
+    loadSubjects();
+    var keyword = state.keyword.trim().toLowerCase();
+    var subject = state.subject;
+    var list = visiblePapers().filter(function (p) {
+      var matchSubject = !subject || p.subject === subject;
+      var haystack = String(p.name || '') + ' ' + String(p.subject || '');
+      return matchSubject && (!keyword || haystack.toLowerCase().indexOf(keyword) !== -1);
+    });
+    var filtering = !!keyword || !!subject;
+    $('listTitle').textContent = filtering ? '查询结果' : '最近的试卷';
+    $('listSubtitle').textContent = '共 ' + list.length + ' 份试卷';
+    $('clearBtn').classList.toggle('hidden', !filtering);
+    $('emptyState').classList.toggle('hidden', list.length > 0);
+    $('paperGrid').innerHTML = list.map(function (paper) {
+      var hidden = String(paper.visible || 'Y').toUpperCase() === 'N';
+      return '<article class="paper-card">' +
+        '<h2 class="paper-title">' + escapeHtml(paper.name) + '</h2>' +
+        '<div class="paper-meta">' +
+          '<span class="badge">' + escapeHtml(paper.subject || '未分类') + '</span>' +
+          (hidden ? '<span class="badge hidden-badge">用户不可见</span>' : '') +
+          '<span>日期：' + escapeHtml(paper.date || '-') + '</span>' +
+          '<span>张数：' + escapeHtml(paper.pages || (paper.images || []).length) + '</span>' +
+          '<span>得分：' + escapeHtml(paper.score == null ? '-' : paper.score) + '</span>' +
+        '</div>' +
+        '<button class="btn btn-primary view-btn" data-id="' + escapeHtml(paper.id) + '">查看试卷</button>' +
+        '</article>';
+    }).join('');
+  }
+
+  function currentPaper() {
+    return papers.filter(function (p) { return String(p.id) === String(state.paperId); })[0];
+  }
+
+  function renderPage() {
+    var paper = currentPaper();
+    if (!paper) return;
+    var images = Array.isArray(paper.images) && paper.images.length ? paper.images : [placeholderImage(paper.name, 1)];
+    var url = images[state.page] || images[0];
+    var image = $('paperImage');
+    $('imageLoading').classList.remove('hidden');
+    image.onerror = function () {
+      image.onerror = null;
+      image.src = placeholderImage(paper.name, state.page + 1);
+      $('imageLoading').classList.add('hidden');
+    };
+    image.onload = function () { $('imageLoading').classList.add('hidden'); };
+    image.src = url;
+    $('pageNow').textContent = String(state.page + 1);
+    $('pageTotal').textContent = String(images.length);
+    $('prevBtn').disabled = state.page <= 0;
+    $('nextBtn').disabled = state.page >= images.length - 1;
+  }
+
+  function renderViewer() {
+    var paper = currentPaper();
+    if (!paper) { show('home'); return; }
+    if (String(paper.visible || 'Y').toUpperCase() === 'N' && !isAdmin()) { show('home'); return; }
+    $('paperName').textContent = paper.name || '试卷预览';
+    $('infoSubject').textContent = paper.subject || '-';
+    $('infoDate').textContent = paper.date || '-';
+    $('infoScore').textContent = paper.score == null ? '-' : paper.score;
+    $('infoId').textContent = paper.id || '-';
+    state.page = 0;
+    renderPage();
+  }
+
+  function openViewer(id) {
+    var paper = papers.filter(function (p) { return String(p.id) === String(id); })[0];
+    if (!paper) return;
+    if (String(paper.visible || 'Y').toUpperCase() === 'N' && !isAdmin()) { show('home'); return; }
+    state.paperId = id;
+    show('viewer');
+  }
+
+  function doLogin() {
+    if (state.account) return;
+    var account = $('account').value.trim();
+    var password = $('password').value;
+    $('loginError').textContent = '';
+    if (!account || !password) { $('loginError').textContent = '请输入账号和密码'; return; }
+    var matched = null;
+    Object.keys(PASSWORDS).forEach(function (key) {
+      if (key.toLowerCase() === account.toLowerCase()) matched = key;
+    });
+    if (!matched || PASSWORDS[matched] !== password) {
+      $('loginError').textContent = '账号或密码错误，请联系 3666134691@qq.com';
+      return;
+    }
+    state.account = matched;
+    state.keyword = '';
+    state.subject = '';
+    $('keyword').value = '';
+    $('subjectSelect').value = '';
+    persist();
+    show('home');
+  }
+
+  function logout() {
+    state.account = null;
+    unpersist();
+    $('account').value = 'user';
+    $('password').value = '';
+    show('login');
+  }
+
+  $('loginForm').addEventListener('submit', function (event) { event.preventDefault(); doLogin(); });
+  $('loginBtn').addEventListener('click', function (event) { event.preventDefault(); doLogin(); });
+  function searchByKeyword() {
+    state.keyword = $('keyword').value;
+    state.subject = '';
+    $('subjectSelect').value = '';
+    renderHome();
+  }
+  function queryBySubject() {
+    state.subject = $('subjectSelect').value;
+    state.keyword = '';
+    $('keyword').value = '';
+    renderHome();
+  }
+  $('searchBtn').addEventListener('click', searchByKeyword);
+  $('keyword').addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); searchByKeyword(); }
+  });
+  $('queryBtn').addEventListener('click', queryBySubject);
+  $('clearBtn').addEventListener('click', function () {
+    state.keyword = ''; state.subject = '';
+    $('keyword').value = ''; $('subjectSelect').value = '';
+    renderHome();
+  });
+  $('paperGrid').addEventListener('click', function (event) {
+    var button = event.target && event.target.closest ? event.target.closest('.view-btn') : null;
+    if (button) openViewer(button.getAttribute('data-id'));
+  });
+  $('backBtn').addEventListener('click', function () { show('home'); });
+  $('homeBtn').addEventListener('click', function () { show('home'); });
+  $('logoutBtn').addEventListener('click', logout);
+  $('viewerLogoutBtn').addEventListener('click', logout);
+  $('prevBtn').addEventListener('click', function () {
+    if (state.page > 0) { state.page -= 1; renderPage(); }
+  });
+  $('nextBtn').addEventListener('click', function () {
+    var paper = currentPaper();
+    var images = paper && paper.images ? paper.images : [];
+    if (state.page < images.length - 1) { state.page += 1; renderPage(); }
+  });
+  $('downloadBtn').addEventListener('click', function () {
+    var paper = currentPaper();
+    if (!paper) return;
+    var images = paper.images && paper.images.length ? paper.images : [];
+    if (!images[state.page]) return;
+    var link = document.createElement('a');
+    link.href = images[state.page];
+    link.download = (paper.name || '试卷') + '_第' + (state.page + 1) + '张.png';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (state.view !== 'viewer') return;
+    if (event.key === 'ArrowLeft') $('prevBtn').click();
+    if (event.key === 'ArrowRight') $('nextBtn').click();
+  });
+
+  restore();
+  renderUpdates();
+  show(state.account ? 'home' : 'login');
+})();
+</script>
+</body>
+</html>
