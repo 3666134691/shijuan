@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-12-08 20:26:10",
+  "source": "桌面/试卷清单.docx",
+  "papers": [
+    {
+      "id": "1",
+      "name": "12.7周测5",
+      "subject": "英语",
+      "images": [
+        "https://s41.ax1x.com/2026/12/07/puS992T.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9CxU.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9Fr4.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9kqJ.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9EZ9.jpg",
+        "https://s41.ax1x.com/2026/12/07/puS9VaR.jpg"
+      ],
+      "pages": 6,
+      "visible": "Y",
+      "score": "未知",
+      "date": "2026-12-7"
+    },
+    {
+      "id": "2",
+      "name": "12.8默写",
+      "subject": "语文",
+      "images": [
+        "https://s41.ax1x.com/2026/12/08/puSN7Kf.jpg"
+      ],
+      "pages": 1,
+      "visible": "Y",
+      "score": "优",
+      "date": "2026-12-8"
+    }
+  ],
+  "updates": [
+    {
+      "time": "2026-12-08 20:26:10",
+      "text": "试卷清单已更新：新增 1 份：12.8默写"
+    },
+    {
+      "time": "2026-12-08 20:14:36",
+      "text": "试卷清单已更新：无新增试卷"
+    },
+    {
+      "time": "2026-12-07 21:19:10",
+      "text": "试卷清单已更新：无新增试卷；删除 3 份：高二语文期中、初三英语模拟、内部测试卷（管理员可见）；修改 1 份：12.7周测5（name、subject、images、pages、score、date）"
+    },
+    {
+      "time": "2026-12-07 20:41:02",
+      "text": "试卷清单已更新：新增 4 份：高一数学月考（上）、高二语文期中、初三英语模拟、内部测试卷（管理员可见）"
+    }
+  ]
+}
