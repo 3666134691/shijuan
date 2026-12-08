@@ -205,51 +205,38 @@
 </div>
 
 <script>
-/* DATA_START */
-var EXAM_DATA = {
-  "generatedAt": "2026-12-07 21:19:10",
-  "source": "桌面/试卷清单.docx",
-  "papers": [
-    {
-      "id": "1",
-      "name": "12.7周测5",
-      "subject": "英语",
-      "images": [
-        "https://s41.ax1x.com/2026/12/07/puS992T.jpg",
-        "https://s41.ax1x.com/2026/12/07/puS9CxU.jpg",
-        "https://s41.ax1x.com/2026/12/07/puS9Fr4.jpg",
-        "https://s41.ax1x.com/2026/12/07/puS9kqJ.jpg",
-        "https://s41.ax1x.com/2026/12/07/puS9EZ9.jpg",
-        "https://s41.ax1x.com/2026/12/07/puS9VaR.jpg"
-      ],
-      "pages": 6,
-      "visible": "Y",
-      "score": "未知",
-      "date": "2026-12-7"
-    }
-  ],
-  "updates": [
-    {
-      "time": "2026-12-07 21:19:10",
-      "text": "试卷清单已更新：无新增试卷；删除 3 份：高二语文期中、初三英语模拟、内部测试卷（管理员可见）；修改 1 份：12.7周测5（name、subject、images、pages、score、date）"
-    },
-    {
-      "time": "2026-12-07 20:41:02",
-      "text": "试卷清单已更新：新增 4 份：高一数学月考（上）、高二语文期中、初三英语模拟、内部测试卷（管理员可见）"
-    }
-  ]
-};
-/* DATA_END */
-
+/* 试卷数据不写死在页面里，统一从同目录 data.json 读取（由 tools/sync.py 从桌面 Word 清单生成） */
 (function () {
   'use strict';
 
   var PASSWORDS = { User: '123456', root: 'ssz584521' };
   var SESSION_KEY = 'gaollc_session';
   var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
-  var papers = (EXAM_DATA && EXAM_DATA.papers) || [];
-  var updates = (EXAM_DATA && EXAM_DATA.updates) || [];
+  var papers = [];
+  var updates = [];
   var subjectsLoaded = false;
+
+  function loadConfig() {
+    var url = 'data.json?t=' + Date.now();
+    if (window.fetch) {
+      return window.fetch(url, { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      });
+    }
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { resolve(JSON.parse(xhr.responseText)); }
+          catch (e) { reject(new Error('配置文件格式错误')); }
+        } else { reject(new Error('HTTP ' + xhr.status)); }
+      };
+      xhr.onerror = function () { reject(new Error('网络错误')); };
+      xhr.send();
+    });
+  }
 
   function $(id) { return document.getElementById(id); }
   function escapeHtml(value) {
@@ -484,9 +471,16 @@ var EXAM_DATA = {
     if (event.key === 'ArrowRight') $('nextBtn').click();
   });
 
-  restore();
-  renderUpdates();
-  show(state.account ? 'home' : 'login');
+  loadConfig().then(function (data) {
+    papers = (data && data.papers) || [];
+    updates = (data && data.updates) || [];
+    restore();
+    renderUpdates();
+    show(state.account ? 'home' : 'login');
+  }).catch(function (error) {
+    $('loginError').textContent = '配置文件读取失败，请确认 data.json 与页面在同一目录后刷新重试。';
+    show('login');
+  });
 })();
 </script>
 </body>
