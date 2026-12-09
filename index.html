@@ -15,13 +15,19 @@
     .input { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text); font-size:14px; outline:none; }
     .input:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft); }
     .field-label { display:block; margin:14px 0 6px; color:var(--muted); font-size:13px; }
-    .btn { border:1px solid transparent; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; font-family:inherit; transition:background .15s,border-color .15s; }
-    .btn-primary { background:var(--primary); color:#fff; }
-    .btn-primary:hover { background:var(--primary-dark); }
-    .btn-ghost { background:#fff; border-color:var(--border); color:var(--text); }
-    .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
-    .btn-block { width:100%; }
+    .btn { position:relative; overflow:hidden; border:1px solid transparent; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; font-family:inherit; -webkit-tap-highlight-color:transparent; transition:background .2s,border-color .2s,box-shadow .2s,transform .1s; }
+    .btn:active:not(:disabled) { transform:scale(.98); }
     .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .ripple { position:absolute; border-radius:50%; background:rgba(255,255,255,.5); transform:scale(0); animation:ripple .55s cubic-bezier(.4,0,.2,1) forwards; pointer-events:none; }
+    .btn-ghost .ripple { background:rgba(47,95,215,.18); }
+    @keyframes ripple { to { transform:scale(4); opacity:0; } }
+    .btn-primary { background:var(--primary); color:#fff; box-shadow:0 1px 3px rgba(31,45,80,.16); }
+    .btn-primary:hover { background:var(--primary-dark); box-shadow:0 3px 10px rgba(47,95,215,.28); }
+    .btn-ghost { background:#fff; border-color:var(--border); color:var(--text); }
+    .btn-ghost:hover { border-color:var(--primary); color:var(--primary); box-shadow:0 2px 8px rgba(31,45,80,.08); }
+    .btn-block { width:100%; }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes modalIn { from { opacity:0; transform:translateY(16px) scale(.98); } to { opacity:1; transform:none; } }
     .login-page { background:#fff; }
     .login-shell { display:grid; grid-template-columns:1fr 1fr; min-height:100vh; }
     .brand-panel { background:#2f4fc4; color:#fff; padding:64px 56px; display:flex; flex-direction:column; justify-content:center; }
@@ -42,6 +48,18 @@
     .login-card .btn-primary { margin-top:24px; padding:15px; }
     .error { color:var(--danger); min-height:22px; margin-top:8px; font-size:13px; }
     .login-hint { text-align:center; margin:18px 0 0; color:var(--muted); font-size:13px; }
+    .notice-link { display:inline-block; margin-top:12px; border:none; background:none; padding:4px 8px; color:var(--primary); font-size:13px; cursor:pointer; }
+    .notice-link:hover { text-decoration:underline; }
+    .modal { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .modal-backdrop { position:absolute; inset:0; background:rgba(15,23,42,.45); animation:fadeIn .18s ease; }
+    .modal-card { position:relative; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); width:100%; max-width:520px; padding:24px 26px; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .modal-head h3 { margin:0; font-size:20px; font-weight:600; }
+    .modal-close { border:none; background:none; font-size:24px; line-height:1; color:var(--muted); cursor:pointer; padding:4px 8px; }
+    .modal-close:hover { color:var(--text); }
+    .modal-date { color:var(--muted); font-size:12px; margin-top:6px; }
+    .modal-body { margin:20px 0 24px; color:var(--text); font-size:14px; line-height:1.8; white-space:pre-line; max-height:50vh; overflow:auto; }
+    .modal-foot { display:flex; justify-content:flex-end; }
     .topbar { height:64px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 28px; gap:24px; position:sticky; top:0; z-index:10; }
     .topbar-brand { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:600; color:var(--text); text-decoration:none; white-space:nowrap; }
     .topbar-search { display:flex; gap:8px; flex:1; max-width:520px; }
@@ -121,6 +139,7 @@
       <input class="input" id="password" type="password" autocomplete="current-password" placeholder="请输入密码">
       <div class="error" id="loginError" role="alert"></div>
       <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录</button>
+      <button class="notice-link" id="noticeLink" type="button">查看公告</button>
       <p class="login-hint">无法登入？联系 <a href="mailto:3666134691@qq.com">3666134691@qq.com</a></p>
     </form>
   </section>
@@ -204,6 +223,19 @@
   <p class="viewer-foot muted">提示：图片使用网络地址加载；若浏览器阻止下载，将自动在新标签页打开。</p>
 </div>
 
+<div class="modal hidden" id="announcementModal" role="dialog" aria-modal="true" aria-labelledby="announcementTitle">
+  <div class="modal-backdrop" id="announcementBackdrop"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="announcementTitle">公告</h3>
+      <button class="modal-close" id="announcementClose" type="button" aria-label="关闭公告">×</button>
+    </div>
+    <div class="modal-date" id="announcementDate"></div>
+    <div class="modal-body" id="announcementBody"></div>
+    <div class="modal-foot"><button class="btn btn-primary" id="announcementOk" type="button">我知道了</button></div>
+  </div>
+</div>
+
 <script>
 /* 试卷数据不写死在页面里，统一从同目录 data.json 读取（由 tools/sync.py 从桌面 Word 清单生成） */
 (function () {
@@ -214,6 +246,8 @@
   var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
   var papers = [];
   var updates = [];
+  var announcements = [];
+  var announcementShown = false;
   var subjectsLoaded = false;
 
   function loadConfig() {
@@ -280,7 +314,28 @@
     $('welcomeViewer').textContent = '欢迎您 ' + (state.account || '');
     if (view === 'home') renderHome();
     if (view === 'viewer') renderViewer();
+    if (view === 'login') maybeShowAnnouncement();
     if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function openAnnouncement() {
+    var item = (announcements || []).filter(function (a) { return a && a.enabled !== false; })[0];
+    if (!item) return;
+    $('announcementTitle').textContent = item.title || '公告';
+    $('announcementDate').textContent = item.date || '';
+    $('announcementBody').textContent = item.content || '';
+    $('announcementModal').classList.remove('hidden');
+  }
+
+  function maybeShowAnnouncement() {
+    if (announcementShown) return;
+    if (!(announcements || []).some(function (a) { return a && a.enabled !== false; })) return;
+    announcementShown = true;
+    openAnnouncement();
+  }
+
+  function closeAnnouncement() {
+    $('announcementModal').classList.add('hidden');
   }
 
   function loadSubjects() {
@@ -407,6 +462,7 @@
 
   function logout() {
     state.account = null;
+    announcementShown = false;
     unpersist();
     $('account').value = 'user';
     $('password').value = '';
@@ -445,6 +501,29 @@
   $('homeBtn').addEventListener('click', function () { show('home'); });
   $('logoutBtn').addEventListener('click', logout);
   $('viewerLogoutBtn').addEventListener('click', logout);
+  $('noticeLink').addEventListener('click', openAnnouncement);
+  $('announcementOk').addEventListener('click', closeAnnouncement);
+  $('announcementClose').addEventListener('click', closeAnnouncement);
+  $('announcementBackdrop').addEventListener('click', closeAnnouncement);
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeAnnouncement();
+  });
+  document.addEventListener('click', function (event) {
+    var button = event.target && event.target.closest ? event.target.closest('.btn') : null;
+    if (!button || button.disabled || !button.getBoundingClientRect || !document.createElement) return;
+    var rect = button.getBoundingClientRect();
+    var size = Math.max(rect.width || 0, rect.height || 0) || 64;
+    var ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    ripple.style.width = size + 'px';
+    ripple.style.height = size + 'px';
+    ripple.style.left = ((event.clientX || rect.left + rect.width / 2) - rect.left - size / 2) + 'px';
+    ripple.style.top = ((event.clientY || rect.top + rect.height / 2) - rect.top - size / 2) + 'px';
+    button.appendChild(ripple);
+    setTimeout(function () {
+      try { button.removeChild(ripple); } catch (e) {}
+    }, 600);
+  });
   $('prevBtn').addEventListener('click', function () {
     if (state.page > 0) { state.page -= 1; renderPage(); }
   });
@@ -474,6 +553,7 @@
   loadConfig().then(function (data) {
     papers = (data && data.papers) || [];
     updates = (data && data.updates) || [];
+    announcements = (data && data.announcements) || [];
     restore();
     renderUpdates();
     show(state.account ? 'home' : 'login');
