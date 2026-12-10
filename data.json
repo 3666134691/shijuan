@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08 20:47:02",
+  "generatedAt": "2026-12-10 20:21:53",
   "source": "桌面/试卷清单.docx",
   "papers": [
     {
@@ -15,8 +15,8 @@
         "https://s41.ax1x.com/2026/12/07/puS9VaR.jpg"
       ],
       "pages": 6,
-      "visible": "Y",
-      "score": "未知",
+      "visible": "N",
+      "score": "54",
       "date": "2026-12-7"
     },
     {
@@ -27,7 +27,7 @@
         "https://s41.ax1x.com/2026/12/08/puSN7Kf.jpg"
       ],
       "pages": 1,
-      "visible": "Y",
+      "visible": "N",
       "score": "优",
       "date": "2026-12-8"
     },
@@ -42,12 +42,31 @@
         "https://s41.ax1x.com/2026/12/08/puSUVi9.jpg"
       ],
       "pages": 4,
-      "visible": "Y",
+      "visible": "N",
       "score": "74",
       "date": "2026-12-8"
+    },
+    {
+      "id": "4",
+      "name": "12.9周测9",
+      "subject": "数学",
+      "images": [
+        "https://s41.ax1x.com/2026/12/10/pupZlut.jpg",
+        "https://s41.ax1x.com/2026/12/10/pupZ1DP.jpg",
+        "https://s41.ax1x.com/2026/12/10/pupZ3Hf.jpg",
+        "https://s41.ax1x.com/2026/12/10/pupZGE8.jpg"
+      ],
+      "pages": 4,
+      "visible": "N",
+      "score": "42",
+      "date": "2026-12-10"
     }
   ],
   "updates": [
+    {
+      "time": "2026-12-10 20:21:53",
+      "text": "试卷清单已更新：新增 1 份：12.9周测9；修改 3 份：12.7周测5（visible、score）、12.8默写（visible）、12.8周测8（visible）"
+    },
     {
       "time": "2026-12-08 20:47:02",
       "text": "试卷清单已更新：新增 1 份：12.8周测8"
@@ -73,7 +92,7 @@
     {
       "title": " GaoLLC试卷网停服公告",
       "date": "2026-12-09",
-      "content": " GaoLLC试卷网一直以来为用户提供快速优质的查询服务\n因为对代码AI使用的有关问题，我们定于2026/12/9停止服务，感谢您一直以来的帮助，谢谢！再见！\n如有问题请联系 3666134691@qq.com。",
+      "content": " GaoLLC试卷网一直以来为用户提供快速优质的查询服务\n处于对代码AI使用的问题，我们定于2026/12/9停止服务，感谢您一直以来的帮助，谢谢！再见！\n如有问题请联系 3666134691@qq.com。",
       "enabled": true
     }
   ]
