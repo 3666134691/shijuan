@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GaoLLC试卷网</title>
+  <title>GaoLLC试卷网 v2.0</title>
   <style>
-    :root { --bg:#f4f6fb; --surface:#fff; --border:#e3e8f0; --text:#1f2937; --muted:#6b7280; --primary:#2f5fd7; --primary-dark:#2249ab; --primary-soft:#eaf0ff; --danger:#c0392b; --radius:12px; --shadow:0 2px 10px rgba(31,45,80,.06); }
+    :root { --bg:#f4f6fb; --surface:#fff; --border:#e3e8f0; --text:#1f2937; --muted:#6b7280; --primary:#2f5fd7; --primary-dark:#2249ab; --primary-soft:#eaf0ff; --danger:#c0392b; --success:#18864b; --radius:12px; --shadow:0 2px 10px rgba(31,45,80,.06); }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif; font-size:14px; line-height:1.6; }
     a { color:var(--primary); }
@@ -28,6 +28,7 @@
     .btn-block { width:100%; }
     @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
     @keyframes modalIn { from { opacity:0; transform:translateY(16px) scale(.98); } to { opacity:1; transform:none; } }
+
     .login-page { background:#fff; }
     .login-shell { display:grid; grid-template-columns:1fr 1fr; min-height:100vh; }
     .brand-panel { background:#2f4fc4; color:#fff; padding:64px 56px; display:flex; flex-direction:column; justify-content:center; }
@@ -41,32 +42,61 @@
     .brand-lines span:nth-child(3) { background:#cbdaf8; }
     .brand-foot { margin:0; color:#c7d5f5; font-size:14px; }
     .login-panel { display:flex; align-items:center; justify-content:center; padding:40px 24px; }
-    .login-card { width:100%; max-width:480px; }
+    .login-card { width:100%; max-width:760px; }
     .login-card h2 { margin:0; font-size:30px; font-weight:600; }
-    .login-card>.muted { margin:6px 0 30px; }
+    .login-card>.muted { margin:6px 0 24px; }
+    .login-grid { display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:36px; align-items:start; }
     .login-card .input { padding:15px 14px; }
     .login-card .btn-primary { margin-top:24px; padding:15px; }
     .error { color:var(--danger); min-height:22px; margin-top:8px; font-size:13px; }
     .login-hint { text-align:center; margin:18px 0 0; color:var(--muted); font-size:13px; }
     .notice-link { display:inline-block; margin-top:12px; border:none; background:none; padding:4px 8px; color:var(--primary); font-size:13px; cursor:pointer; }
     .notice-link:hover { text-decoration:underline; }
-    .modal { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; }
-    .modal-backdrop { position:absolute; inset:0; background:rgba(15,23,42,.45); animation:fadeIn .18s ease; }
-    .modal-card { position:relative; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); width:100%; max-width:520px; padding:24px 26px; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
-    .modal-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    .modal-head h3 { margin:0; font-size:20px; font-weight:600; }
-    .modal-close { border:none; background:none; font-size:24px; line-height:1; color:var(--muted); cursor:pointer; padding:4px 8px; }
-    .modal-close:hover { color:var(--text); }
-    .modal-date { color:var(--muted); font-size:12px; margin-top:6px; }
-    .modal-body { margin:20px 0 24px; color:var(--text); font-size:14px; line-height:1.8; white-space:pre-line; max-height:50vh; overflow:auto; }
-    .modal-foot { display:flex; justify-content:flex-end; }
+    .quick-box { border-left:1px solid var(--border); padding-left:24px; }
+    .quick-box h3 { margin:0 0 12px; font-size:15px; font-weight:600; }
+    .quick-list { display:flex; flex-direction:column; gap:8px; }
+    .quick-btn { display:flex; align-items:center; justify-content:space-between; width:100%; padding:11px 14px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text); cursor:pointer; font-family:inherit; font-size:14px; text-align:left; }
+    .quick-btn:hover { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
+    .quick-btn .arrow { color:var(--primary); font-size:18px; }
+
+    .overlay { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .overlay-backdrop { position:absolute; inset:0; background:rgba(15,23,42,.5); animation:fadeIn .18s ease; }
+    .loading-card { position:relative; width:100%; max-width:620px; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); overflow:hidden; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
+    .loading-head { background:#2f4fc4; color:#fff; padding:18px 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .loading-head h2 { margin:0; font-size:18px; font-weight:600; }
+    .version-badge { display:inline-block; padding:2px 10px; border-radius:20px; background:rgba(255,255,255,.18); font-size:12px; white-space:nowrap; }
+    .loading-body { padding:22px 24px; }
+    .loading-announce-title { margin:0 0 4px; font-size:18px; font-weight:600; }
+    .loading-announce-date { margin:0 0 14px; color:var(--muted); font-size:12px; }
+    .loading-announce-content { white-space:pre-line; max-height:34vh; overflow:auto; padding:14px 16px; border-radius:10px; background:#f8fafc; border:1px solid var(--border); line-height:1.8; }
+    .loading-progress { margin-top:18px; }
+    .progress-track { height:8px; border-radius:4px; background:#e8edf6; overflow:hidden; }
+    .progress-fill { height:100%; width:0; border-radius:4px; background:linear-gradient(90deg,#4f79e8,#2f5fd7); transition:width .25s ease; }
+    .loading-status { display:flex; justify-content:space-between; gap:12px; margin-top:8px; color:var(--muted); font-size:12px; }
+    .loading-warning { margin-top:12px; color:#a6521c; font-size:12px; }
+    .loading-foot { display:flex; justify-content:flex-end; padding:0 24px 20px; }
+
+    .request-card { position:relative; width:100%; max-width:360px; background:#f59e0b; color:#fff; border-radius:14px; padding:28px 24px; text-align:center; box-shadow:0 18px 50px rgba(180,83,9,.32); animation:modalIn .18s ease; }
+    .request-card p { margin:0; font-size:17px; font-weight:600; color:#fff; }
+    .request-dots { display:flex; justify-content:center; gap:10px; margin-top:20px; }
+    .request-dots i { width:12px; height:12px; border-radius:2px; background:#fff; opacity:.25; animation:squareBeat 1.05s infinite ease-in-out; }
+    .request-dots i:nth-child(2) { animation-delay:.18s; }
+    .request-dots i:nth-child(3) { animation-delay:.36s; }
+    @keyframes squareBeat { 0%,100% { opacity:.25; transform:scale(.85); } 45% { opacity:1; transform:scale(1.05); } }
+
+    #view-home, #view-viewer { position:relative; }
+    .watermark { position:absolute; inset:0; z-index:5; pointer-events:none; background-repeat:repeat; }
+
     .topbar { height:64px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 28px; gap:24px; position:sticky; top:0; z-index:10; }
     .topbar-brand { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:600; color:var(--text); text-decoration:none; white-space:nowrap; }
-    .topbar-search { display:flex; gap:8px; flex:1; max-width:520px; }
-    .topbar-search .input { min-width:0; }
-    .topbar-search .btn { white-space:nowrap; flex:0 0 auto; }
+    .topbar-search { display:flex; gap:10px; flex:1 1 320px; max-width:660px; }
+    .topbar-search .input { min-width:0; flex:1; padding:12px 16px; font-size:15px; }
+    .topbar-search .btn { white-space:nowrap; flex:0 0 auto; padding:12px 22px; font-size:15px; }
     .topbar-user { display:flex; align-items:center; gap:10px; white-space:nowrap; color:var(--muted); }
+    .menu-toggle { display:none; }
     .app-shell { display:grid; grid-template-columns:248px 1fr; min-height:calc(100vh - 64px); }
+    .app-shell.collapsed { grid-template-columns:1fr; }
+    .app-shell.collapsed .sidebar { display:none; }
     .sidebar { background:var(--surface); border-right:1px solid var(--border); padding:24px 18px; }
     .side-card { margin-bottom:24px; }
     .side-card h3 { margin:0 0 12px; font-size:15px; font-weight:600; }
@@ -89,6 +119,7 @@
     .paper-card .btn { margin-top:auto; align-self:flex-start; }
     .empty-state { text-align:center; padding:80px 20px; color:var(--muted); }
     .empty-icon { font-size:40px; color:#c9d2e3; }
+
     .viewer-page { display:flex; flex-direction:column; min-height:100vh; }
     .viewer-topbar { justify-content:space-between; }
     .topbar-left { display:flex; align-items:center; gap:16px; min-width:0; }
@@ -100,65 +131,142 @@
     .pager { display:flex; align-items:center; gap:14px; }
     .page-indicator { color:var(--muted); }
     .page-indicator b { color:var(--text); }
-    .viewer-stage { flex:1; display:flex; justify-content:center; padding:0 28px 12px; }
-    .image-frame { position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; min-height:420px; display:flex; align-items:center; justify-content:center; width:100%; max-width:1000px; }
+    .viewer-stage { flex:1; display:grid; grid-template-columns:220px minmax(0,1fr) 210px; gap:16px; padding:0 28px 12px; min-height:0; }
+    .history-panel, .viewer-side { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; overflow:auto; box-shadow:var(--shadow); }
+    .history-title { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:10px; }
+    .page-jumps { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+    .page-jump { width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; cursor:pointer; font-size:13px; }
+    .page-jump.active, .page-jump:hover { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .history-list { display:flex; flex-direction:column; gap:10px; }
+    .history-item { border-left:3px solid var(--border); padding-left:10px; font-size:12px; }
+    .history-item .name { font-weight:600; color:var(--text); }
+    .history-item .score-line { color:var(--muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .trend-up { color:var(--success); font-weight:600; }
+    .trend-down { color:var(--danger); font-weight:600; }
+    .trend-flat { color:var(--muted); }
+    .image-frame { position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; min-height:420px; display:flex; align-items:center; justify-content:center; width:100%; }
     .image-frame img { max-width:100%; max-height:calc(100vh - 300px); object-fit:contain; display:block; }
     .image-loading { position:absolute; color:var(--muted); }
+    .viewer-side { display:flex; flex-direction:column; gap:14px; }
+    .score-block { border-bottom:1px solid var(--border); padding-bottom:14px; }
+    .score-block .label { color:var(--muted); font-size:12px; }
+    .score-block .value { font-size:26px; font-weight:700; }
+    .viewer-side .btn { width:100%; }
     .viewer-foot { text-align:center; margin:0 0 18px; font-size:12px; }
+
+    .music-toggle { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:20px; box-shadow:0 4px 16px rgba(31,45,80,.2); }
+
+    @media (max-width:980px) {
+      .login-grid { grid-template-columns:1fr; gap:20px; }
+      .quick-box { border-left:none; border-top:1px solid var(--border); padding-left:0; padding-top:18px; }
+      .quick-list { display:grid; grid-template-columns:1fr 1fr; }
+      .viewer-stage { grid-template-columns:1fr; }
+      .history-panel { order:1; }
+      .image-frame { order:2; }
+      .viewer-side { order:3; flex-direction:row; flex-wrap:wrap; align-items:center; }
+      .viewer-side .score-block { border-bottom:none; padding-bottom:0; }
+      .viewer-side .btn { width:auto; }
+    }
     @media (max-width:860px) {
       .login-shell { grid-template-columns:1fr; }
       .brand-panel { padding:36px 24px; }
+      .menu-toggle { display:inline-flex; }
       .app-shell { grid-template-columns:1fr; }
       .sidebar { border-right:none; border-bottom:1px solid var(--border); }
       .topbar { flex-wrap:wrap; height:auto; padding:12px 16px; }
-      .topbar-search { order:3; max-width:none; width:100%; }
+      .topbar-search { order:3; max-width:none; width:100%; flex:1 1 100%; }
+      .topbar-search .input { padding:14px 16px; font-size:16px; }
+      .topbar-search .btn { padding:14px 24px; font-size:16px; }
       .main-content { padding:20px 16px 40px; }
       .viewer-info { padding:10px 16px; gap:16px; }
-      .viewer-toolbar { padding:12px 16px; }
+      .viewer-toolbar { padding:12px 16px; flex-wrap:wrap; gap:12px; }
       .viewer-stage { padding:0 16px 12px; }
+      .quick-list { grid-template-columns:1fr; }
     }
   </style>
 </head>
 <body>
 
-<div id="view-login" class="view login-shell login-page">
+<div id="loadingPage" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loadingTitle">
+  <div class="overlay-backdrop"></div>
+  <div class="loading-card">
+    <div class="loading-head">
+      <h2 id="loadingTitle">欢迎访问 GaoLLC试卷网</h2>
+      <span class="version-badge" id="loadingVersion">版本 v2.0</span>
+    </div>
+    <div class="loading-body">
+      <h3 class="loading-announce-title" id="loadingAnnouncementTitle">公告</h3>
+      <p class="loading-announce-date" id="loadingAnnouncementDate"></p>
+      <div class="loading-announce-content" id="loadingAnnouncementBody"></div>
+      <div class="loading-progress" id="loadingProgress">
+        <div class="progress-track"><div class="progress-fill" id="loadingBar"></div></div>
+        <div class="loading-status"><span id="loadingStatus">正在加载资源…</span><span id="loadingPercent">0%</span><span id="loadingCountdown" class="hidden">3s</span></div>
+      </div>
+      <div class="loading-warning hidden" id="loadingWarning"></div>
+    </div>
+    <div class="loading-foot"><button class="btn btn-primary hidden" id="loadingCloseBtn" type="button">关闭</button></div>
+  </div>
+</div>
+
+<div id="requestWindow" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="overlay-backdrop"></div>
+  <div class="request-card">
+    <p>不要关闭窗口，请稍候</p>
+    <div class="request-dots"><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<audio id="bgm" loop preload="none"></audio>
+<button class="btn btn-ghost music-toggle hidden" id="musicToggle" type="button">播放音乐</button>
+
+<div id="view-login" class="view login-shell login-page hidden">
   <section class="brand-panel">
     <div class="brand-mark">G</div>
-    <h1>GaoLLC试卷网</h1>
+    <h1>GaoLLC试卷网 <span class="version-badge">v2.0</span></h1>
     <p class="brand-tagline">欢迎回来</p>
     <div class="brand-lines"><span></span><span></span><span></span></div>
-    <p class="brand-foot">GaoLLCWEB试卷资源管理平台</p>
+    <p class="brand-foot">GaoLLCWEB试卷资源管理平台 · v2.0</p>
   </section>
   <section class="login-panel">
     <form class="login-card" id="loginForm" novalidate>
       <h2>登录</h2>
       <p class="muted">欢迎登入 GaoLLC试卷网</p>
-      <label class="field-label" for="account">账号</label>
-      <input class="input" id="account" type="text" autocomplete="username" value="user">
-      <label class="field-label" for="password">密码</label>
-      <input class="input" id="password" type="password" autocomplete="current-password" placeholder="请输入密码">
-      <div class="error" id="loginError" role="alert"></div>
-      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录</button>
-      <button class="notice-link" id="noticeLink" type="button">查看公告</button>
-      <p class="login-hint">无法登入？联系 <a href="mailto:3666134691@qq.com">3666134691@qq.com</a></p>
+      <div class="login-grid">
+        <div>
+          <label class="field-label" for="account">账号</label>
+          <input class="input" id="account" type="text" autocomplete="username" value="user">
+          <label class="field-label" for="password">密码</label>
+          <input class="input" id="password" type="password" autocomplete="current-password" placeholder="请输入密码">
+          <div class="error" id="loginError" role="alert"></div>
+          <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录</button>
+          <button class="notice-link" id="noticeLink" type="button">查看公告</button>
+          <p class="login-hint">无法登入？联系 <a href="mailto:3666134691@qq.com">3666134691@qq.com</a></p>
+        </div>
+        <div class="quick-box">
+          <h3>快捷登录</h3>
+          <div class="quick-list" id="quickLoginList"></div>
+        </div>
+      </div>
     </form>
   </section>
 </div>
 
 <div id="view-home" class="view hidden">
+  <div class="watermark" id="homeWatermark" aria-hidden="true"></div>
   <header class="topbar">
-    <div class="topbar-brand"><span class="brand-mark small">G</span> GaoLLC试卷网</div>
+    <div class="topbar-brand"><span class="brand-mark small">G</span> GaoLLC试卷网 <span class="small muted">v2.0</span></div>
     <div class="topbar-search">
       <input class="input" id="keyword" type="search" placeholder="搜索试卷名称或学科关键词">
       <button class="btn btn-primary" id="searchBtn">搜索</button>
     </div>
     <div class="topbar-user">
+      <button class="btn btn-ghost menu-toggle" id="menuToggle" type="button">☰ 菜单</button>
       <span id="welcomeHome">欢迎您</span>
       <button class="btn btn-ghost" id="logoutBtn">退出</button>
     </div>
   </header>
-  <div class="app-shell">
-    <aside class="sidebar">
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar">
       <section class="side-card">
         <h3>试卷查询</h3>
         <label class="field-label" for="subjectSelect">选择学科</label>
@@ -189,21 +297,21 @@
 </div>
 
 <div id="view-viewer" class="view viewer-page hidden">
+  <div class="watermark" id="viewerWatermark" aria-hidden="true"></div>
   <header class="topbar viewer-topbar">
     <div class="topbar-left">
-      <button class="btn btn-ghost" id="backBtn">← 返回</button>
+      <button class="btn btn-ghost" id="backBtn">← 返回首页</button>
       <span class="viewer-title" id="paperName">试卷预览</span>
     </div>
     <div class="topbar-user">
       <span id="welcomeViewer">欢迎您</span>
-      <button class="btn btn-ghost" id="homeBtn">主页</button>
       <button class="btn btn-ghost" id="viewerLogoutBtn">退出</button>
     </div>
   </header>
   <div class="viewer-info">
     <div class="info-item"><span class="info-label">学科</span><span id="infoSubject">-</span></div>
     <div class="info-item"><span class="info-label">日期</span><span id="infoDate">-</span></div>
-    <div class="info-item"><span class="info-label">得分</span><span id="infoScore">-</span></div>
+    <div class="info-item"><span class="info-label">张数</span><span id="infoPages">-</span></div>
     <div class="info-item"><span class="info-label">编号</span><span id="infoId">-</span></div>
   </div>
   <div class="viewer-toolbar">
@@ -212,65 +320,61 @@
       <span class="page-indicator">第 <b id="pageNow">1</b> 张 / 共 <b id="pageTotal">1</b> 张</span>
       <button class="btn btn-ghost" id="nextBtn">下一页</button>
     </div>
-    <button class="btn btn-primary" id="downloadBtn">下载本页</button>
+    <button class="btn btn-ghost" id="printBtn">打印本页</button>
   </div>
   <main class="viewer-stage">
+    <aside class="history-panel" id="historyPanel"></aside>
     <div class="image-frame">
       <img id="paperImage" alt="试卷图片">
       <div class="image-loading hidden" id="imageLoading">图片加载中…</div>
     </div>
+    <aside class="viewer-side">
+      <div class="score-block">
+        <div class="label">得分</div>
+        <div class="value" id="infoScore">-</div>
+        <div class="small" id="scoreTrend"></div>
+      </div>
+      <button class="btn btn-primary" id="homeBtn">返回首页</button>
+      <button class="btn btn-ghost" id="viewerPrintBtn">打印本页</button>
+    </aside>
   </main>
-  <p class="viewer-foot muted">提示：图片使用网络地址加载；若浏览器阻止下载，将自动在新标签页打开。</p>
 </div>
 
-<div class="modal hidden" id="announcementModal" role="dialog" aria-modal="true" aria-labelledby="announcementTitle">
-  <div class="modal-backdrop" id="announcementBackdrop"></div>
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3 id="announcementTitle">公告</h3>
-      <button class="modal-close" id="announcementClose" type="button" aria-label="关闭公告">×</button>
-    </div>
-    <div class="modal-date" id="announcementDate"></div>
-    <div class="modal-body" id="announcementBody"></div>
-    <div class="modal-foot"><button class="btn btn-primary" id="announcementOk" type="button">我知道了</button></div>
-  </div>
-</div>
-
+<script src="data.js"></script>
 <script>
-/* 试卷数据不写死在页面里，统一从同目录 data.json 读取（由 tools/sync.py 从桌面 Word 清单生成） */
 (function () {
   'use strict';
 
-  var PASSWORDS = { User: '123456', root: 'ssz584521' };
+  var APP_VERSION = '2.0.0';
   var SESSION_KEY = 'gaollc_session';
+  var REQUEST_DELAY = 600;
+  var ANNOUNCE_SECONDS = 3;   // 资源加载完成后，公告停留时间
+  var LOAD_MAX_MS = 8000;     // 加载最长等待（防止音乐过大或网络慢卡住）
+  // 账户安全配置统一从 data.json 的 security 字段读取，页面只保留兜底默认值
+  var security = {
+    defaultAccount: 'user',
+    accounts: {
+      User: { password: '123456' },
+      root: { password: 'ssz584521', admin: true },
+      GaoLLC: { password: 'Harry123@', admin: true },
+      dad: { password: '', noPassword: true },
+      mum: { password: '', noPassword: true },
+      Google: { password: 'ssz584521' }
+    },
+    quickLogins: ['GaoLLC', 'dad', 'mum', 'Google']
+  };
+
   var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
   var papers = [];
   var updates = [];
   var announcements = [];
-  var announcementShown = false;
+  var configVersion = '';
+  var bgm = { url: '', version: '', name: '背景音乐' };
+  var loadingStart = 0;
+  var loadingMode = 'check';
+  var requestBusy = false;
   var subjectsLoaded = false;
-
-  function loadConfig() {
-    var url = 'data.json?t=' + Date.now();
-    if (window.fetch) {
-      return window.fetch(url, { cache: 'no-store' }).then(function (response) {
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        return response.json();
-      });
-    }
-    return new Promise(function (resolve, reject) {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', url, true);
-      xhr.onload = function () {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try { resolve(JSON.parse(xhr.responseText)); }
-          catch (e) { reject(new Error('配置文件格式错误')); }
-        } else { reject(new Error('HTTP ' + xhr.status)); }
-      };
-      xhr.onerror = function () { reject(new Error('网络错误')); };
-      xhr.send();
-    });
-  }
+  var musicStarted = false;
 
   function $(id) { return document.getElementById(id); }
   function escapeHtml(value) {
@@ -278,9 +382,33 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function isAdmin() { return String(state.account || '').toLowerCase() === 'root'; }
+  function isAdmin() {
+    var account = security.accounts && security.accounts[state.account];
+    return !!(account && account.admin);
+  }
   function visiblePapers() {
     return papers.filter(function (p) { return isAdmin() || String(p.visible || 'Y').toUpperCase() !== 'N'; });
+  }
+  function numericScore(value) {
+    if (value == null || value === '') return null;
+    var match = String(value).match(/-?\d+(?:\.\d+)?/);
+    return match ? parseFloat(match[0]) : null;
+  }
+  function sameSubjectHistory(paper) {
+    if (!paper) return [];
+    return papers.filter(function (p) {
+      return p !== paper && p.subject === paper.subject && numericScore(p.score) != null;
+    }).sort(function (a, b) {
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    }).slice(0, 4);
+  }
+  function trendText(current, previous) {
+    var a = numericScore(current);
+    var b = numericScore(previous);
+    if (a == null || b == null) return { cls: 'trend-flat', text: '' };
+    if (a > b) return { cls: 'trend-up', text: '↑ 提升 ' + (a - b) };
+    if (a < b) return { cls: 'trend-down', text: '↓ 下降 ' + (b - a) };
+    return { cls: 'trend-flat', text: '→ 持平' };
   }
   function placeholderImage(name, page) {
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">' +
@@ -305,6 +433,195 @@
     } catch (e) {}
   }
 
+  function loadConfig() {
+    var url = 'data.json?t=' + Date.now();
+    function fallback() {
+      if (window.EXAM_DATA_FALLBACK) return Promise.resolve(window.EXAM_DATA_FALLBACK);
+      return Promise.reject(new Error('配置文件读取失败，请确认 data.json 或 data.js 与页面在同一目录。'));
+    }
+    if (window.fetch) {
+      return window.fetch(url, { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      }).catch(function () { return fallback(); });
+    }
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { resolve(JSON.parse(xhr.responseText)); }
+          catch (e) { resolve(fallback()); }
+        } else { resolve(fallback()); }
+      };
+      xhr.onerror = function () { resolve(fallback()); };
+      xhr.send();
+    });
+  }
+
+  function setLoadingProgress(percent, status) {
+    var pct = Math.max(0, Math.min(100, Math.round(percent)));
+    $('loadingBar').style.width = pct + '%';
+    if (status) $('loadingStatus').textContent = status;
+    $('loadingPercent').textContent = pct + '%';
+  }
+
+  function fillLoadingAnnouncement() {
+    var item = (announcements || []).filter(function (a) { return a && a.enabled !== false; })[0];
+    $('loadingAnnouncementTitle').textContent = item ? (item.title || '公告') : '公告';
+    $('loadingAnnouncementDate').textContent = item ? (item.date || '') : '';
+    $('loadingAnnouncementBody').textContent = item ? (item.content || '') : '暂无公告内容。';
+  }
+
+  function showLoadingCheck() {
+    loadingMode = 'check';
+    loadingStart = Date.now();
+    $('loadingPage').classList.remove('hidden');
+    $('loadingProgress').classList.remove('hidden');
+    $('loadingCloseBtn').classList.add('hidden');
+    $('loadingWarning').classList.add('hidden');
+    $('loadingWarning').textContent = '';
+    $('loadingCountdown').classList.add('hidden');
+    $('loadingCountdown').textContent = ANNOUNCE_SECONDS + 's';
+    $('loadingVersion').textContent = '版本 v' + APP_VERSION;
+    fillLoadingAnnouncement();
+    setLoadingProgress(2, '正在加载资源…');
+  }
+
+  function showLoadingView() {
+    loadingMode = 'view';
+    $('loadingPage').classList.remove('hidden');
+    $('loadingProgress').classList.add('hidden');
+    $('loadingWarning').classList.add('hidden');
+    $('loadingCloseBtn').classList.remove('hidden');
+    $('loadingVersion').textContent = '版本 v' + APP_VERSION;
+    fillLoadingAnnouncement();
+  }
+
+  function closeLoading() {
+    $('loadingPage').classList.add('hidden');
+  }
+
+  // 真实下载进度：优先用 fetch 读取音乐资源的字节推进 40%→100%，
+  // 拿不到流或被拦截时退化为平滑推进，绝不让用户干等固定秒数。
+  function preloadResources(onProgress, onDone) {
+    var finished = false;
+    var startAt = Date.now();
+    function complete() {
+      if (finished) return;
+      finished = true;
+      onProgress(100);
+      onDone();
+    }
+    // 兜底：无论网络如何，最长 LOAD_MAX_MS 后强制完成
+    setTimeout(complete, LOAD_MAX_MS);
+
+    var sources = [];
+    if (bgm.url) sources.push(bgm.url);
+    if (bgm.fallbackUrl && bgm.fallbackUrl !== bgm.url) sources.push(bgm.fallbackUrl);
+
+    function tryFetch(index) {
+      if (finished || index >= sources.length || !window.fetch) { complete(); return; }
+      var timer = setTimeout(function () { tryFetch(index + 1); }, 4000);
+      window.fetch(sources[index] + (sources[index].indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), { cache: 'force-cache' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          var total = 0;
+          try { total = Number(response.headers && response.headers.get('content-length')) || 0; } catch (e) {}
+          if (!response.body || !response.body.getReader || !total) throw new Error('no stream');
+          var reader = response.body.getReader();
+          var loaded = 0;
+          function pump() {
+            return reader.read().then(function (result) {
+              if (result.done) { clearTimeout(timer); complete(); return; }
+              loaded += result.value.length;
+              var pct = 40 + Math.round(loaded / total * 60);
+              onProgress(Math.min(99, pct));
+              return pump();
+            });
+          }
+          return pump().catch(function () { clearTimeout(timer); complete(); });
+        })
+        .catch(function () { clearTimeout(timer); tryFetch(index + 1); });
+    }
+
+    if (!sources.length) {
+      // 没有音乐配置：平滑推进到 100%
+      var p = 40;
+      var smooth = setInterval(function () {
+        p += 12;
+        onProgress(Math.min(100, p));
+        if (p >= 100) { clearInterval(smooth); setTimeout(complete, 150); }
+      }, 120);
+    } else {
+      tryFetch(0);
+    }
+  }
+
+  function beginAnnouncementCountdown() {
+    if (loadingMode !== 'check') return;
+    setLoadingProgress(100, '正在加载资源…');
+    $('loadingCountdown').classList.remove('hidden');
+    countdownToFinish(ANNOUNCE_SECONDS);
+  }
+
+  function countdownToFinish(seconds) {
+    var left = Math.max(0, seconds);
+    $('loadingCountdown').textContent = left + 's';
+    if (left <= 0) { finishLoading(); return; }
+    setTimeout(function () { countdownToFinish(left - 1); }, 1000);
+  }
+
+  function finishLoading() {
+    if (loadingMode !== 'check') return;
+    setLoadingProgress(100, '正在加载资源…');
+    closeLoading();
+    restore();
+    renderUpdates();
+    show(state.account ? 'home' : 'login');
+    startMusic();
+  }
+
+  function showMusicButton() {
+    $('musicToggle').classList.remove('hidden');
+    $('musicToggle').textContent = '播放音乐';
+  }
+  function playCurrentSource(audio) {
+    var result;
+    try { result = audio.play(); } catch (e) { result = null; }
+    if (result && typeof result.catch === 'function') {
+      result.catch(function () { showMusicButton(); });
+    } else if (!result) {
+      showMusicButton();
+    }
+  }
+  function startMusic() {
+    if (musicStarted || !bgm.url) return;
+    musicStarted = true;
+    var audio = $('bgm');
+    var triedFallback = false;
+    audio.addEventListener('error', function () {
+      if (!triedFallback && bgm.fallbackUrl) {
+        triedFallback = true;
+        audio.src = bgm.fallbackUrl;
+        playCurrentSource(audio);
+      } else {
+        showMusicButton();
+      }
+    });
+    audio.src = bgm.url;
+    playCurrentSource(audio);
+  }
+
+  function showRequest() {
+    requestBusy = true;
+    $('requestWindow').classList.remove('hidden');
+  }
+  function hideRequest() {
+    requestBusy = false;
+    $('requestWindow').classList.add('hidden');
+  }
+
   function show(view) {
     state.view = view;
     ['login', 'home', 'viewer'].forEach(function (name) {
@@ -312,30 +629,30 @@
     });
     $('welcomeHome').textContent = '欢迎您 ' + (state.account || '');
     $('welcomeViewer').textContent = '欢迎您 ' + (state.account || '');
+    if (view === 'home' || view === 'viewer') applyWatermark();
     if (view === 'home') renderHome();
     if (view === 'viewer') renderViewer();
-    if (view === 'login') maybeShowAnnouncement();
     if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) {} }
   }
 
-  function openAnnouncement() {
-    var item = (announcements || []).filter(function (a) { return a && a.enabled !== false; })[0];
-    if (!item) return;
-    $('announcementTitle').textContent = item.title || '公告';
-    $('announcementDate').textContent = item.date || '';
-    $('announcementBody').textContent = item.content || '';
-    $('announcementModal').classList.remove('hidden');
+  function applyWatermark() {
+    var user = state.account || '访客';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180">' +
+      '<g transform="rotate(-24 150 90)" font-family="Microsoft YaHei,sans-serif" text-anchor="middle">' +
+      '<text x="150" y="80" font-size="26" font-weight="600" fill="#1f3a6e" fill-opacity="0.10">GaoLLC试卷网</text>' +
+      '<text x="150" y="112" font-size="17" fill="#1f3a6e" fill-opacity="0.10" text-decoration="underline">' + escapeHtml(user) + '</text>' +
+      '</g></svg>';
+    var background = 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
+    $('homeWatermark').style.backgroundImage = background;
+    $('viewerWatermark').style.backgroundImage = background;
   }
 
-  function maybeShowAnnouncement() {
-    if (announcementShown) return;
-    if (!(announcements || []).some(function (a) { return a && a.enabled !== false; })) return;
-    announcementShown = true;
-    openAnnouncement();
-  }
-
-  function closeAnnouncement() {
-    $('announcementModal').classList.add('hidden');
+  function renderQuickLogins() {
+    var list = security.quickLogins || [];
+    $('quickLoginList').innerHTML = list.map(function (name) {
+      return '<button class="quick-btn" type="button" data-account="' + escapeHtml(name) + '">' +
+        escapeHtml(name) + ' <span class="arrow">→</span></button>';
+    }).join('');
   }
 
   function loadSubjects() {
@@ -414,6 +731,27 @@
     $('pageTotal').textContent = String(images.length);
     $('prevBtn').disabled = state.page <= 0;
     $('nextBtn').disabled = state.page >= images.length - 1;
+    Array.prototype.forEach.call($('historyPanel').querySelectorAll ? $('historyPanel').querySelectorAll('.page-jump') : [], function (button) {
+      if (button.classList) button.classList.toggle('active', Number(button.getAttribute('data-page')) === state.page);
+    });
+  }
+
+  function renderHistory(paper) {
+    var images = Array.isArray(paper.images) && paper.images.length ? paper.images : [1];
+    var buttons = '';
+    for (var i = 0; i < images.length; i++) {
+      buttons += '<button class="page-jump' + (i === state.page ? ' active' : '') + '" type="button" data-page="' + i + '">' + (i + 1) + '</button>';
+    }
+    var history = sameSubjectHistory(paper);
+    var items = history.map(function (item) {
+      var trend = trendText(paper.score, item.score);
+      return '<div class="history-item"><div class="name">' + escapeHtml(item.name) + '</div>' +
+        '<div class="score-line"><span>' + escapeHtml(item.date || '') + '</span><span>' + escapeHtml(item.score) + '</span>' +
+        '<span class="' + trend.cls + '">' + escapeHtml(trend.text) + '</span></div></div>';
+    }).join('');
+    $('historyPanel').innerHTML = '<div class="history-title">选页</div><div class="page-jumps">' + buttons + '</div>' +
+      '<div class="history-title">' + escapeHtml(paper.subject || '本科目') + '历史成绩</div>' +
+      '<div class="history-list">' + (items || '<div class="muted small">暂无历史成绩</div>') + '</div>';
   }
 
   function renderViewer() {
@@ -423,9 +761,15 @@
     $('paperName').textContent = paper.name || '试卷预览';
     $('infoSubject').textContent = paper.subject || '-';
     $('infoDate').textContent = paper.date || '-';
-    $('infoScore').textContent = paper.score == null ? '-' : paper.score;
+    $('infoPages').textContent = paper.pages || (paper.images || []).length;
     $('infoId').textContent = paper.id || '-';
+    $('infoScore').textContent = paper.score == null ? '-' : paper.score;
+    var history = sameSubjectHistory(paper);
+    var trend = history.length ? trendText(paper.score, history[0].score) : { cls: 'trend-flat', text: '' };
+    $('scoreTrend').textContent = trend.text;
+    $('scoreTrend').className = 'small ' + trend.cls;
     state.page = 0;
+    renderHistory(paper);
     renderPage();
   }
 
@@ -433,44 +777,90 @@
     var paper = papers.filter(function (p) { return String(p.id) === String(id); })[0];
     if (!paper) return;
     if (String(paper.visible || 'Y').toUpperCase() === 'N' && !isAdmin()) { show('home'); return; }
-    state.paperId = id;
-    show('viewer');
+    showRequest();
+    setTimeout(function () {
+      hideRequest();
+      state.paperId = id;
+      show('viewer');
+    }, REQUEST_DELAY);
   }
 
-  function doLogin() {
-    if (state.account) return;
-    var account = $('account').value.trim();
-    var password = $('password').value;
-    $('loginError').textContent = '';
-    if (!account || !password) { $('loginError').textContent = '请输入账号和密码'; return; }
-    var matched = null;
-    Object.keys(PASSWORDS).forEach(function (key) {
-      if (key.toLowerCase() === account.toLowerCase()) matched = key;
-    });
-    if (!matched || PASSWORDS[matched] !== password) {
-      $('loginError').textContent = '账号或密码错误，请联系 3666134691@qq.com';
-      return;
-    }
-    state.account = matched;
+  function loginAs(account) {
+    state.account = account;
     state.keyword = '';
     state.subject = '';
     $('keyword').value = '';
     $('subjectSelect').value = '';
+    $('loginError').textContent = '';
     persist();
     show('home');
   }
 
+  function doLogin() {
+    var account = $('account').value.trim();
+    var password = $('password').value;
+    $('loginError').textContent = '';
+    var accounts = security.accounts || {};
+    var matched = null;
+    Object.keys(accounts).forEach(function (key) {
+      if (key.toLowerCase() === account.toLowerCase()) matched = key;
+    });
+    if (!matched) {
+      $('loginError').textContent = '账号或密码错误，请联系 3666134691@qq.com';
+      return;
+    }
+    var config = accounts[matched] || {};
+    var needPassword = !config.noPassword;
+    if (needPassword && String(config.password == null ? '' : config.password) !== password) {
+      $('loginError').textContent = '账号或密码错误，请联系 3666134691@qq.com';
+      return;
+    }
+    loginAs(matched);
+  }
+
+  function requestLogin() {
+    if (requestBusy || state.account) return;
+    showRequest();
+    setTimeout(function () { hideRequest(); doLogin(); }, REQUEST_DELAY);
+  }
+
+  function requestQuickLogin(account) {
+    if (requestBusy || state.account) return;
+    var accounts = security.accounts || {};
+    var config = null;
+    Object.keys(accounts).forEach(function (key) {
+      if (key.toLowerCase() === account.toLowerCase()) config = accounts[key];
+    });
+    if (config && config.noPassword) {
+      // 无密码账号：点一下直接登录，走请求窗口过渡
+      $('account').value = account;
+      $('password').value = '';
+      $('loginError').textContent = '';
+      showRequest();
+      setTimeout(function () { hideRequest(); loginAs(account); }, REQUEST_DELAY);
+      return;
+    }
+    // 有密码账号：只填入账号，仍需手动输入正确密码后点登录（避免误点即以管理员身份进入）
+    $('account').value = account;
+    $('password').value = '';
+    $('loginError').textContent = '';
+    if ($('password').focus) { try { $('password').focus(); } catch (e) {} }
+  }
+
   function logout() {
     state.account = null;
-    announcementShown = false;
     unpersist();
-    $('account').value = 'user';
+    $('account').value = (security && security.defaultAccount) || 'user';
     $('password').value = '';
     show('login');
   }
 
-  $('loginForm').addEventListener('submit', function (event) { event.preventDefault(); doLogin(); });
-  $('loginBtn').addEventListener('click', function (event) { event.preventDefault(); doLogin(); });
+  $('loginForm').addEventListener('submit', function (event) { event.preventDefault(); requestLogin(); });
+  $('loginBtn').addEventListener('click', function (event) { event.preventDefault(); requestLogin(); });
+  $('quickLoginList').addEventListener('click', function (event) {
+    var button = event.target && event.target.closest ? event.target.closest('.quick-btn') : null;
+    if (button) requestQuickLogin(button.getAttribute('data-account'));
+  });
   function searchByKeyword() {
     state.keyword = $('keyword').value;
     state.subject = '';
@@ -497,16 +887,25 @@
     var button = event.target && event.target.closest ? event.target.closest('.view-btn') : null;
     if (button) openViewer(button.getAttribute('data-id'));
   });
+  $('historyPanel').addEventListener('click', function (event) {
+    var button = event.target && event.target.closest ? event.target.closest('.page-jump') : null;
+    if (!button) return;
+    var page = Number(button.getAttribute('data-page'));
+    if (!isNaN(page) && page >= 0) { state.page = page; renderPage(); }
+  });
   $('backBtn').addEventListener('click', function () { show('home'); });
   $('homeBtn').addEventListener('click', function () { show('home'); });
   $('logoutBtn').addEventListener('click', logout);
   $('viewerLogoutBtn').addEventListener('click', logout);
-  $('noticeLink').addEventListener('click', openAnnouncement);
-  $('announcementOk').addEventListener('click', closeAnnouncement);
-  $('announcementClose').addEventListener('click', closeAnnouncement);
-  $('announcementBackdrop').addEventListener('click', closeAnnouncement);
+  $('noticeLink').addEventListener('click', showLoadingView);
+  $('loadingCloseBtn').addEventListener('click', closeLoading);
+  $('menuToggle').addEventListener('click', function () {
+    var shell = $('appShell');
+    var collapsed = shell.classList.toggle('collapsed');
+    $('menuToggle').textContent = collapsed ? '☰ 菜单' : '× 收起';
+  });
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') closeAnnouncement();
+    if (event.key === 'Escape' && !$('loadingPage').classList.contains('hidden') && loadingMode === 'view') closeLoading();
   });
   document.addEventListener('click', function (event) {
     var button = event.target && event.target.closest ? event.target.closest('.btn') : null;
@@ -532,17 +931,19 @@
     var images = paper && paper.images ? paper.images : [];
     if (state.page < images.length - 1) { state.page += 1; renderPage(); }
   });
-  $('downloadBtn').addEventListener('click', function () {
-    var paper = currentPaper();
-    if (!paper) return;
-    var images = paper.images && paper.images.length ? paper.images : [];
-    if (!images[state.page]) return;
-    var link = document.createElement('a');
-    link.href = images[state.page];
-    link.download = (paper.name || '试卷') + '_第' + (state.page + 1) + '张.png';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  function printPage() { try { window.print(); } catch (e) {} }
+  $('printBtn').addEventListener('click', printPage);
+  $('viewerPrintBtn').addEventListener('click', printPage);
+  $('musicToggle').addEventListener('click', function () {
+    var audio = $('bgm');
+    if (audio.paused) {
+      var result = audio.play();
+      if (result && typeof result.catch === 'function') result.catch(function () {});
+      $('musicToggle').textContent = '暂停音乐';
+    } else {
+      audio.pause();
+      $('musicToggle').textContent = '播放音乐';
+    }
   });
   document.addEventListener('keydown', function (event) {
     if (state.view !== 'viewer') return;
@@ -550,16 +951,29 @@
     if (event.key === 'ArrowRight') $('nextBtn').click();
   });
 
+  showLoadingCheck();
   loadConfig().then(function (data) {
     papers = (data && data.papers) || [];
     updates = (data && data.updates) || [];
     announcements = (data && data.announcements) || [];
-    restore();
-    renderUpdates();
-    show(state.account ? 'home' : 'login');
+    configVersion = (data && data.version) || '';
+    bgm = (data && data.bgm) || bgm;
+    if (data && data.security && data.security.accounts) {
+      security = data.security;
+      $('account').value = security.defaultAccount || 'user';
+      $('password').value = '';
+    }
+    renderQuickLogins();
+    fillLoadingAnnouncement();
+    setLoadingProgress(40, '正在加载资源…');
+    preloadResources(
+      function (pct) { setLoadingProgress(pct, '正在加载资源…'); },
+      beginAnnouncementCountdown
+    );
   }).catch(function (error) {
-    $('loginError').textContent = '配置文件读取失败，请确认 data.json 与页面在同一目录后刷新重试。';
-    show('login');
+    $('loadingWarning').textContent = '配置读取失败：' + (error && error.message ? error.message : '未知错误') + '；请确认 data.json 与页面在同一目录。';
+    $('loadingWarning').classList.remove('hidden');
+    beginAnnouncementCountdown();
   });
 })();
 </script>
