@@ -157,6 +157,18 @@
     .music-toggle { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:20px; box-shadow:0 4px 16px rgba(31,45,80,.2); }
     .music-toggle.music-hint { background:#ff9800; color:#fff; font-weight:700; animation:musicPulse 1.4s ease-in-out infinite; }
     @keyframes musicPulse { 0%,100% { box-shadow:0 4px 16px rgba(255,152,0,.35); } 50% { box-shadow:0 4px 24px rgba(255,152,0,.85); } }
+    .loading-enter { padding:13px 24px; font-size:16px; animation:enterPulse 1.6s ease-in-out infinite; }
+    @keyframes enterPulse { 0%,100% { box-shadow:0 1px 3px rgba(31,45,80,.16); } 50% { box-shadow:0 4px 20px rgba(47,95,215,.5); } }
+    .dev-card { position:relative; width:100%; max-width:560px; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); overflow:hidden; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
+    .dev-head { background:#1f2937; color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; }
+    .dev-head h2 { margin:0; font-size:17px; font-weight:600; }
+    .dev-head .btn-ghost { background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.25); }
+    .dev-body { padding:20px 22px; }
+    .dev-note { margin:0 0 16px; color:var(--muted); font-size:13px; }
+    .dev-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .dev-grid .btn { font-size:13px; padding:10px 8px; }
+    .dev-info { margin-top:18px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; line-height:1.8; color:#334155; white-space:pre-wrap; word-break:break-all; }
+    @media (max-width:520px) { .dev-grid { grid-template-columns:1fr; } }
 
     @media (max-width:980px) {
       .login-grid { grid-template-columns:1fr; gap:20px; }
@@ -206,7 +218,10 @@
       </div>
       <div class="loading-warning hidden" id="loadingWarning"></div>
     </div>
-    <div class="loading-foot"><button class="btn btn-primary hidden" id="loadingCloseBtn" type="button">关闭</button></div>
+    <div class="loading-foot">
+      <button class="btn btn-primary hidden loading-enter" id="loadingEnterBtn" type="button">点击进入（或按空格键）</button>
+      <button class="btn btn-primary hidden" id="loadingCloseBtn" type="button">关闭</button>
+    </div>
   </div>
 </div>
 
@@ -224,8 +239,30 @@
 <div id="updateNotice" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="updateNoticeText">
   <div class="overlay-backdrop"></div>
   <div class="request-card">
-    <p id="updateNoticeText">数据发生变化，请重新登录</p>
+    <p id="updateNoticeText">数据发生变化，你被迫下线</p>
     <div class="request-dots"><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<div id="devPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="devPanelTitle">
+  <div class="overlay-backdrop" data-dev-close></div>
+  <div class="dev-card">
+    <div class="dev-head">
+      <h2 id="devPanelTitle">🛠 开发者模式</h2>
+      <button class="btn btn-ghost" id="devCloseBtn" type="button">关闭</button>
+    </div>
+    <div class="dev-body">
+      <p class="dev-note">模拟各种运行环境，用于测试。仅 GaoLLC 账户可见。</p>
+      <div class="dev-grid">
+        <button class="btn btn-primary" id="devSimDataChange" type="button">模拟数据变化（被迫下线）</button>
+        <button class="btn btn-ghost" id="devSimSourceFail" type="button">模拟音源加载失败</button>
+        <button class="btn btn-ghost" id="devToggleNotice" type="button">弹出/关闭更新提示</button>
+        <button class="btn btn-ghost" id="devShowLoading" type="button">重看加载/公告页</button>
+        <button class="btn btn-ghost" id="devSimSlowReload" type="button">模拟版本检测触发</button>
+        <button class="btn btn-ghost" id="devRefreshInfo" type="button">刷新调试信息</button>
+      </div>
+      <div class="dev-info" id="devInfo"></div>
+    </div>
   </div>
 </div>
 
@@ -272,6 +309,7 @@
     <div class="topbar-user">
       <button class="btn btn-ghost menu-toggle" id="menuToggle" type="button">☰ 菜单</button>
       <span id="welcomeHome">欢迎您</span>
+      <button class="btn btn-ghost hidden" id="devBtn" type="button" title="开发者模式">🛠 开发者</button>
       <button class="btn btn-ghost" id="logoutBtn">退出</button>
     </div>
   </header>
@@ -561,7 +599,7 @@
     $('loadingWarning').classList.add('hidden');
     $('loadingWarning').textContent = '';
     $('loadingCountdown').classList.add('hidden');
-    $('loadingCountdown').textContent = ANNOUNCE_SECONDS + 's';
+    $('loadingEnterBtn').classList.add('hidden');
     $('loadingVersion').textContent = '版本 v' + APP_VERSION;
     fillLoadingAnnouncement();
     setLoadingProgress(2, '正在加载资源…');
@@ -637,18 +675,19 @@
     }
   }
 
+  // 资源加载完成后：不再自动倒计时进入，改为等待用户主动点击进入/按空格键。
+  // 这样用户手势与 startMusic() 处于同一调用栈，安卓 Chrome 允许有声自动播放。
   function beginAnnouncementCountdown() {
     if (loadingMode !== 'check') return;
-    setLoadingProgress(100, '正在加载资源…');
-    $('loadingCountdown').classList.remove('hidden');
-    countdownToFinish(ANNOUNCE_SECONDS);
+    setLoadingProgress(100, '资源已就绪');
+    $('loadingEnterBtn').classList.remove('hidden');
   }
 
-  function countdownToFinish(seconds) {
-    var left = Math.max(0, seconds);
-    $('loadingCountdown').textContent = left + 's';
-    if (left <= 0) { finishLoading(); return; }
-    setTimeout(function () { countdownToFinish(left - 1); }, 1000);
+  // 用户主动进入：由点击按钮或空格键触发（属于用户手势），随后立即启动音乐
+  function enterFromLoading() {
+    if (loadingMode !== 'check') return;
+    if ($('loadingEnterBtn').classList.contains('hidden')) return; // 资源尚未就绪
+    finishLoading();
   }
 
   function finishLoading() {
@@ -831,6 +870,9 @@
     });
     $('welcomeHome').textContent = '欢迎您 ' + (state.account || '');
     $('welcomeViewer').textContent = '欢迎您 ' + (state.account || '');
+    // 开发者模式入口仅 GaoLLC 账户可见（view 判断避免未定义 state.account 时误判）
+    $('devBtn').classList.toggle('hidden', !(view === 'home' || view === 'viewer') || String(state.account || '').toLowerCase() !== 'gaollc');
+    if (!$('devPanel').classList.contains('hidden')) closeDevPanel();
     if (view === 'home' || view === 'viewer') applyWatermark();
     if (view === 'home') renderHome();
     if (view === 'viewer') renderViewer();
@@ -1166,11 +1208,100 @@
       showMusicButton('播放音乐');
     }
   });
+  // 加载页：点"进入"按钮 或 按空格键进入（用户手势，随后启动音乐）
+  $('loadingEnterBtn').addEventListener('click', enterFromLoading);
   document.addEventListener('keydown', function (event) {
+    // 空格键：加载就绪时进入（视为用户手势，解除浏览器自动播放限制）
+    if (loadingMode === 'check' && !$('loadingPage').classList.contains('hidden')
+        && !$('loadingEnterBtn').classList.contains('hidden')) {
+      if (event.key === ' ' || event.key === 'Spacebar' || event.keyCode === 32) {
+        event.preventDefault();
+        enterFromLoading();
+        return;
+      }
+    }
     if (state.view !== 'viewer') return;
     if (event.key === 'ArrowLeft') $('prevBtn').click();
     if (event.key === 'ArrowRight') $('nextBtn').click();
   });
+
+  // ===== 开发者模式：仅 GaoLLC 账户可见 =====
+  function isDeveloper() {
+    return String(state.account || '').toLowerCase() === 'gaollc';
+  }
+  function openDevPanel() {
+    if (!isDeveloper()) return;
+    refreshDevInfo();
+    $('devPanel').classList.remove('hidden');
+  }
+  function closeDevPanel() { $('devPanel').classList.add('hidden'); }
+  function refreshDevInfo() {
+    var audio = $('bgm');
+    var lines = [
+      '当前账号: ' + (state.account || '(未登录)'),
+      '数据版本: ' + (configVersion || '(空)'),
+      '数据指纹: ' + (currentFingerprint || '(空)'),
+      '登录态: ' + (localStorage.getItem(SESSION_KEY) ? '已保存' : '无'),
+      '音源总数: ' + (musicSourcesCache.length ? musicSourcesCache.length : musicSources().length),
+      '当前音源: ' + (audio && audio.getAttribute('src') ? audio.getAttribute('src') : '(未设置)'),
+      '播放状态: ' + (audio ? (audio.paused ? '暂停' : '播放中') + (audio.muted ? ' / 静音' : '') : '-'),
+      '音乐状态: ' + (musicStarted ? '已启动' : '未启动'),
+      '公告数: ' + (announcements ? announcements.length : 0),
+      '试卷数: ' + (papers ? papers.length : 0)
+    ];
+    $('devInfo').textContent = lines.join('\n');
+  }
+  $('devBtn').addEventListener('click', openDevPanel);
+  $('devCloseBtn').addEventListener('click', closeDevPanel);
+  $('devPanel').querySelector('[data-dev-close]').addEventListener('click', closeDevPanel);
+  $('devRefreshInfo').addEventListener('click', refreshDevInfo);
+  // 模拟数据变化 -> 走真实的被迫下线流程（所有用户统一逻辑）
+  $('devSimDataChange').addEventListener('click', function () {
+    closeDevPanel();
+    handleDataChanged(cloneDataForSim());
+  });
+  // 模拟音源加载失败 -> 强制切到下一个音源
+  $('devSimSourceFail').addEventListener('click', function () {
+    var audio = $('bgm');
+    if (musicSourceIndex >= musicSourcesCache.length - 1) {
+      audio.dispatchEvent(new Event('error'));
+      refreshDevInfo();
+      return;
+    }
+    musicSourceIndex += 1;
+    audio.muted = false;
+    musicMutedAutoplay = false;
+    audio.src = musicSrc(musicSourcesCache[musicSourceIndex]);
+    playCurrentSource(audio);
+    refreshDevInfo();
+  });
+  // 弹出/关闭更新提示（不改变数据）
+  $('devToggleNotice').addEventListener('click', function () {
+    var n = $('updateNotice');
+    if (n.classList.contains('hidden')) {
+      showUpdateNotice();
+      setTimeout(function () { n.classList.add('hidden'); }, 2500);
+    } else {
+      n.classList.add('hidden');
+    }
+  });
+  // 重看加载/公告页
+  $('devShowLoading').addEventListener('click', function () {
+    closeDevPanel();
+    showLoadingView();
+  });
+  // 模拟版本检测触发：构造一个指纹不同的数据并走相同流程
+  $('devSimSlowReload').addEventListener('click', function () {
+    closeDevPanel();
+    var fake = cloneDataForSim();
+    fake.generatedAt = new Date().toLocaleString('zh-CN') + ' (模拟)';
+    handleDataChanged(fake);
+  });
+  // 复制当前数据用于模拟（避免引用原对象）
+  function cloneDataForSim() {
+    var src = { version: configVersion, generatedAt: '', papers: papers, updates: updates, announcements: announcements, bgm: bgm, security: security };
+    try { return JSON.parse(JSON.stringify(src)); } catch (e) { return src; }
+  }
 
   function applyConfig(data) {
     papers = (data && data.papers) || [];
@@ -1192,7 +1323,7 @@
   }
 
   function showUpdateNotice() {
-    $('updateNoticeText').textContent = '数据发生变化，请重新登录';
+    $('updateNoticeText').textContent = '数据发生变化，你被迫下线';
     $('updateNotice').classList.remove('hidden');
   }
   function handleDataChanged(newData) {
