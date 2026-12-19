@@ -690,12 +690,12 @@
       }
     }, 120);
 
-    // 图床优先：GitHub 同源在国内慢（可能卡十几秒），图床快得多。
-    // 顺序：图床 -> 同源(GitHub)兜底 -> jsdelivr 最后兜底；图床失败即用 GitHub。
+    // 音源顺序：配置的加速源（fallbackUrl / fallbackUrl2，如 jsDelivr）优先，
+    // GitHub 同源在国内慢，放最后兜底。
     var sources = [];
     if (bgm.fallbackUrl) sources.push(bgm.fallbackUrl);
-    if (bgm.url && sources.indexOf(bgm.url) < 0) sources.push(bgm.url);
     if (bgm.fallbackUrl2 && sources.indexOf(bgm.fallbackUrl2) < 0) sources.push(bgm.fallbackUrl2);
+    if (bgm.url && sources.indexOf(bgm.url) < 0) sources.push(bgm.url);
 
     var latestIndex = -1; // 当前仍在尝试的音源索引（避免旧请求晚到覆盖新音源）
     function tryFetch(index) {
@@ -810,12 +810,12 @@
     var v = [bgm.version, configVersion].filter(Boolean).join('-');
     return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v || String(Date.now()));
   }
-  // 候选音源：图床 -> 同源(GitHub)兜底 -> jsdelivr 最后兜底；图床失败即用 GitHub，任一失败自动切下一个
+  // 候选音源：配置的加速源（fallbackUrl / fallbackUrl2）优先 -> 同源(GitHub)兜底，任一失败自动切下一个
   function musicSources() {
     var list = [];
     if (bgm.fallbackUrl) list.push(bgm.fallbackUrl);
-    if (bgm.url) list.push(bgm.url);
     if (bgm.fallbackUrl2) list.push(bgm.fallbackUrl2);
+    if (bgm.url) list.push(bgm.url);
     return list;
   }
   // 真正开始播放：先尝试有声；被 Chrome 拒绝则静音自动播放（Chrome 明确允许静音），
@@ -863,7 +863,7 @@
   var musicErrorBound = false;
   var musicUnlockBound = false;
   var musicMutedAutoplay = false; // 静音自动播放中，等待用户交互取消静音
-  var musicSourceIndex = 0;       // 当前使用的音源索引（图床 -> 同源 -> jsdelivr）
+  var musicSourceIndex = 0;       // 当前使用的音源索引（加速源 -> 同源兜底）
   var musicSourcesCache = [];
   var preloadedSourceIndex = -1;  // 预加载阶段实际成功并缓冲进 audio 的音源索引
   function startMusic() {
