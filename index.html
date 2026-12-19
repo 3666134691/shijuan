@@ -680,8 +680,15 @@
     function tryFetch(index) {
       if (finished || index >= sources.length || !window.fetch) { complete(); return; }
       var timer = setTimeout(function () { tryFetch(index + 1); }, 2500);
-      // 不加随机时间戳：允许命中浏览器缓存，二次访问秒开；靠读流结束判断真正下载完成。
-      window.fetch(sources[index], { cache: 'default' })
+      // 关键：用与播放完全相同的 URL（musicSrc 带版本号）。
+      // 预加载阶段就让 audio 元素缓冲这个 URL，点"确定"时音频已就绪，Chrome 才允许有声播放，不再弹"开启声音"。
+      var playUrl = musicSrc(sources[index]);
+      var audio = $('bgm');
+      if (audio && audio.getAttribute('src') !== playUrl) {
+        audio.src = playUrl;
+        try { audio.load(); } catch (e) {}
+      }
+      window.fetch(playUrl, { cache: 'default' })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
           if (!response.body || !response.body.getReader) { clearTimeout(timer); complete(); return; }
@@ -834,7 +841,11 @@
         }
       });
     }
-    audio.src = musicSrc(musicSourcesCache[0]);
+    var targetUrl = musicSrc(musicSourcesCache[0]);
+    // 预加载阶段已把同一 URL 缓冲进 audio 元素，这里不要再重设 src（重设会清空缓冲、
+    // 导致 play() 时音频未就绪而被 Chrome 拒绝有声 → 弹"开启声音"）。仅当 URL 不同、或预加载
+    // 阶段音频已出错（此时 error 监听还没绑定）才重设，重设会触发 error → 切换下一个音源。
+    if (audio.error || audio.getAttribute('src') !== targetUrl) audio.src = targetUrl;
     if (!musicStarted) {
       musicStarted = true;
       bindMusicUnlock();
