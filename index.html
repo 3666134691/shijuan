@@ -518,6 +518,10 @@
   var turnstilePrecheck = null;    // 打勾后后台预校验缓存：{ token, promise }，登录时直接复用，避免现场等待
   var turnstileBypass = false;     // 验证异常时用户点"直接登录"，跳过人机验证
   var verifyWatchdog = null;       // 验证卡住看门狗定时器
+  var checkEpoch = 0;              // 检测序号：手动检测/数据更新后，作废更早发出的自动检测请求
+  var pendingUpdateData = null;    // 手动检测到的新数据：等用户点"确定"后再应用
+  var currentGeneratedAt = '';     // 当前数据的时间戳，用于判断来源数据是否比本地更新
+  var GITHUB_RAW_DATA_URL = 'https://raw.githubusercontent.com/3666134691/shijuan/main/data.json';
 
   var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
   var papers = [];
@@ -1505,7 +1509,17 @@
   $('noticeLink').addEventListener('click', showLoadingView);
   $('checkUpdateBtn').addEventListener('click', checkVersionManually);
   $('checkUpdateLoginBtn').addEventListener('click', checkVersionManually);
-  $('updateConfirmBtn').addEventListener('click', resumeMusic);
+  $('updateConfirmBtn').addEventListener('click', function () {
+    if (pendingUpdateData) {
+      var data = pendingUpdateData;
+      pendingUpdateData = null;
+      resumeMusic();                 // 先关闭弹窗、保持音乐继续播放
+      handleDataChanged(data, true); // 应用新数据、回到登录页重新登录
+      showUpdateNotice('更新完成，请重新登录', false);
+    } else {
+      resumeMusic();
+    }
+  });
   $('verifyBypassBtn').addEventListener('click', function () {
     // 用户主动选择跳过验证：设置 bypass，清除提示，直接走登录
     turnstileBypass = true;
@@ -1705,11 +1719,14 @@
     }
     $('updateNotice').classList.remove('hidden');
   }
-  function handleDataChanged(newData) {
+  function handleDataChanged(newData, silent) {
     // 应用最新数据与新指纹，但音乐不中断、不从头播：
     // 不调用 reloadMusic（它会 pause + removeAttribute('src') + 从头加载），
     // 也不重设 audio.src，让当前音频自然继续循环播放，用户体验不打断。
+    checkEpoch++; // 作废其它在途检测，避免重复弹窗
+    pendingUpdateData = null;
     currentFingerprint = fingerprintOf(newData);
+    currentGeneratedAt = String(newData && newData.generatedAt || '');
     applyConfig(newData);
     // 同步音源缓存到新配置，供后续音源出错切换时使用；当前播放不受影响
     musicSourcesCache = musicSources();
@@ -1725,18 +1742,102 @@
     $('loginError').textContent = '';
     show('login');
     // 弹出带"确定"按钮的提示，用户点确定后恢复/继续播放
-    showUpdateNotice('数据发生变化，你被迫下线', true);
+    if (!silent) showUpdateNotice('数据发生变化，你被迫下线', true);
+  }
+
+  function isDataObject(d) {
+    return !!(d && typeof d === 'object' && (d.version !== undefined || d.generatedAt !== undefined || d.papers));
+  }
+  // 判断远端数据是否比当前本地数据更新（避免 CDN 缓存返回旧版时误判成"有更新"或回滚）
+  function isNewerData(d) {
+    if (!isDataObject(d) || fingerprintOf(d) === currentFingerprint) return false;
+    var nt = String(d.generatedAt || '');
+    var ct = String(currentGeneratedAt || '');
+    if (nt && ct) {
+      // 标准时间格式（YYYY-MM-DD HH:MM:SS）直接按字典序比新旧；
+      // 本地是模拟数据等非标准格式时无法比较，只要指纹不同就视为更新
+      if (/^\d{4}-\d{2}-\d{2}/.test(nt) && /^\d{4}-\d{2}-\d{2}/.test(ct)) return nt > ct;
+      return true;
+    }
+    return String(d.version || '') > String(configVersion || '');
+  }
+  function fetchJsonNoCache(url, timeoutMs) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var controller = null;
+      var timer = setTimeout(function () { done(null); }, timeoutMs || 6000);
+      function done(data) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { if (controller) controller.abort(); } catch (e) {}
+        resolve(isDataObject(data) ? data : null);
+      }
+      if (window.fetch) {
+        var opts = { cache: 'no-store' };
+        if (window.AbortController) { controller = new AbortController(); opts.signal = controller.signal; }
+        window.fetch(url, opts).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(done).catch(function () { done(null); });
+      } else {
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', url, true);
+          xhr.onload = function () {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try { done(JSON.parse(xhr.responseText)); } catch (e) { done(null); }
+            } else done(null);
+          };
+          xhr.onerror = function () { done(null); };
+          xhr.send();
+        } catch (e) { done(null); }
+      }
+    });
+  }
+  // 手动检查专用：并发请求同源 data.json + GitHub 源文件（绕过 Pages CDN 缓存）。
+  // 任一处发现更新的数据立即命中；若同源只是 CDN 旧缓存，则继续等 raw 源兜底。
+  function probeFreshData() {
+    return new Promise(function (resolve) {
+      var stamp = Date.now();
+      var sources = [
+        { url: 'data.json?t=' + stamp + '&r=' + Math.random().toString(36).slice(2), timeout: 6000 },
+        { url: GITHUB_RAW_DATA_URL + '?t=' + stamp, timeout: 4000 }
+      ];
+      var pending = sources.length;
+      var checked = 0;
+      var newer = null;
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        resolve({ checked: checked, newer: newer });
+      }
+      sources.forEach(function (s) {
+        fetchJsonNoCache(s.url, s.timeout).then(function (data) {
+          pending--;
+          if (data) {
+            checked++;
+            if (isNewerData(data)) {
+              if (!newer || String(data.generatedAt || '') > String(newer.generatedAt || '')) newer = data;
+            }
+          }
+          if (newer || pending <= 0) finish();
+        });
+      });
+    });
   }
 
   function checkVersion() {
-    if (requestBusy) return; // 正在请求过渡中不打扰
+    if (requestBusy || pendingUpdateData) return; // 正在请求过渡中/等待用户确认更新时不打扰
+    if (!$('updateNotice').classList.contains('hidden')) return; // 弹窗打开时不叠加
+    var epoch = checkEpoch;
     var url = 'data.json?t=' + Date.now();
     var handled = false;
     function apply(data) {
-      if (handled || !data) return;
+      if (handled || !data || epoch !== checkEpoch || requestBusy || pendingUpdateData) return;
       handled = true;
-      var fp = fingerprintOf(data);
-      if (currentFingerprint && fp !== currentFingerprint) {
+      if (currentFingerprint && isNewerData(data)) {
         handleDataChanged(data);
       }
     }
@@ -1757,16 +1858,15 @@
     }
   }
 
-  // 所有用户可用：手动检测版本更新
+  // 所有用户可用：手动检测版本更新（真实请求服务器，并对比 GitHub 源文件防止 CDN 缓存误报）
   function checkVersionManually() {
-    if (requestBusy) return;
+    if (requestBusy || pendingUpdateData) return;
     requestBusy = true;
+    var myEpoch = ++checkEpoch; // 作废已发出的自动检测，避免它晚到后弹出"被迫下线"打脸
     var reqText = $('requestText');
     if (reqText) reqText.textContent = '正在检查更新…';
     $('requestWindow').classList.remove('hidden');
 
-    var url = 'data.json?t=' + Date.now();
-    var handled = false;
     var finished = false;
     function finish(msg) {
       if (finished) return;
@@ -1776,41 +1876,32 @@
       if (reqText) reqText.textContent = '不要关闭窗口，请稍候';
       if (msg) showUpdateNotice(msg);
     }
-    var timer = setTimeout(function () { finish('检查超时，请稍后重试'); }, 8000);
-    function apply(data) {
-      if (handled || !data) return;
-      handled = true;
+    var timer = setTimeout(function () { finish('检查超时，请稍后重试'); }, 9000);
+    probeFreshData().then(function (result) {
+      if (finished) return;
       clearTimeout(timer);
-      var fp = fingerprintOf(data);
-      if (currentFingerprint && fp !== currentFingerprint) {
-        handleDataChanged(data); // 有更新：走被迫下线流程（内部会弹提示）
+      if (myEpoch !== checkEpoch) { finish(); return; }
+      if (result.newer) {
+        pendingUpdateData = result.newer;
         finish();
+        showUpdateNotice('发现新版本，请点击「确定」刷新并重新登录', true);
+      } else if (result.checked === 0) {
+        finish('检查失败，请检查网络');
       } else {
         finish('当前已是最新版本');
       }
-    }
-    if (window.fetch) {
-      window.fetch(url, { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      }).then(apply).catch(function () { clearTimeout(timer); finish('检查失败，请检查网络'); });
-    } else {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', url, true);
-      xhr.onload = function () {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try { apply(JSON.parse(xhr.responseText)); } catch (e) { clearTimeout(timer); finish('检查失败，请重试'); }
-        } else { clearTimeout(timer); finish('检查失败，请重试'); }
-      };
-      xhr.onerror = function () { clearTimeout(timer); finish('检查失败，请检查网络'); };
-      xhr.send();
-    }
+    }).catch(function () {
+      if (finished) return;
+      clearTimeout(timer);
+      finish('检查失败，请检查网络');
+    });
   }
 
   showLoadingCheck();
   loadConfig().then(function (data) {
     applyConfig(data);
     currentFingerprint = fingerprintOf(data);
+    currentGeneratedAt = String(data && data.generatedAt || '');
     $('account').value = security.defaultAccount || 'user';
     $('password').value = '';
     setLoadingProgress(40, '正在加载资源…');
