@@ -1156,7 +1156,9 @@
     return new Promise(function (resolve) {
       if (!turnstile.enabled || !turnstile.verifyUrl) { resolve(true); return; }
       if (!token) { resolve(false); return; }
-      var timer = setTimeout(function () { resolve(false); }, 10000);
+      // 故障放行保险：校验服务连不上、超时或出错时一律放行，绝不因网络问题把真人锁在外面。
+      // 只有服务端明确返回 success:false（token 确实无效）时才拒绝。
+      var timer = setTimeout(function () { resolve(true); }, 8000);
       fetch(turnstile.verifyUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1167,7 +1169,7 @@
           resolve(!!(data && data.success));
         }).catch(function () {
           clearTimeout(timer);
-          resolve(false);
+          resolve(true); // 网络故障：放行，保证能登录
         });
     });
   }
@@ -1230,6 +1232,10 @@
   // needTurnstile 时若无 token，给出提示并重置验证框，调用方直接中止。
   function gateTurnstile() {
     if (!turnstile.enabled) return true;
+    // 故障放行保险：若验证组件没渲染成功（如 challenges.cloudflare.com 连不上、
+    // 脚本加载失败），用户根本无法完成验证，此时直接放行，避免把真人锁在外面。
+    // 注意：turnstileReady 只在验证框真正渲染成功后才为 true。
+    if (!turnstileReady) return true;
     if (!turnstileToken) {
       $('loginError').textContent = '请先完成人机验证';
       $('turnstileHint').classList.remove('hidden');

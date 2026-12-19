@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19 08:54:30",
+  "generatedAt": "2026-12-19 10:40:54",
   "source": "桌面/试卷清单.docx",
   "papers": [
     {
@@ -136,9 +136,9 @@
       "Google"
     ],
     "turnstile": {
-      "enabled": false,
-      "siteKey": "",
-      "verifyUrl": ""
+      "enabled": true,
+      "siteKey": "0x4AAAAAAG27pJM-Rzd8xqNk",
+      "verifyUrl": "https://round-breeze-a683.3666134691.workers.dev"
     }
   }
 }
