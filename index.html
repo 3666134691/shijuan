@@ -518,6 +518,8 @@
   var turnstileToken = '';         // 当前验证 token（校验一次后作废，需重新获取）
   var turnstilePrecheck = null;    // 打勾后后台预校验缓存：{ token, promise }，登录时直接复用，避免现场等待
   var turnstileBypass = false;     // 验证异常时用户点"直接登录"，跳过人机验证
+  var turnstileFailed = false;     // 验证控件出错/用户点"直接登录"后，本次页面会话不再加载该控件
+  var turnstileWidgetId = null;    // Turnstile 渲染出的 widget id，用于出错时移除控件
   var verifyWatchdog = null;       // 验证卡住看门狗定时器
   var checkEpoch = 0;              // 检测序号：手动检测/数据更新后，作废更早发出的自动检测请求
   var pendingUpdateData = null;    // 手动检测到的新数据：等用户点"确定"后再应用
@@ -1172,6 +1174,7 @@
 
   // 全局回调：Turnstile 官方脚本校验通过后调用，拿到 token
   function onTurnstileSuccess(token) {
+    if (turnstileFailed) return;
     turnstileToken = token || '';
     clearVerifyWatchdog();
     $('turnstileHint').classList.add('hidden');
@@ -1179,31 +1182,64 @@
     precheckTurnstile(turnstileToken);
   }
   function onTurnstileExpired() {
+    if (turnstileFailed) return;
     turnstileToken = '';
     turnstilePrecheck = null;
     $('turnstileHint').classList.remove('hidden');
   }
   function onTurnstileError() {
-    turnstileToken = '';
-    turnstilePrecheck = null;
-    $('turnstileHint').textContent = '验证组件出错，请刷新页面重试';
-    $('turnstileHint').classList.remove('hidden');
+    // 组件报错：不再尝试使用/加载验证控件，直接切到"验证异常 + 直接登录"模式
+    onTurnstileFailed();
   }
   // 暴露到全局，供 Turnstile 脚本回调
   window.onTurnstileSuccess = onTurnstileSuccess;
   window.onTurnstileExpired = onTurnstileExpired;
   window.onTurnstileError = onTurnstileError;
 
+  // 验证控件出错 / 用户点"直接登录"：移除已渲染的控件（iframe），本次页面不再加载它。
+  // removeBox=true 时把整个验证区域（含异常提示条）一起隐藏。
+  function teardownTurnstileWidget(removeBox) {
+    turnstileFailed = true;
+    clearVerifyWatchdog();
+    var widget = $('turnstileWidget');
+    if (widget) {
+      if (window.turnstile && typeof window.turnstile.remove === 'function') {
+        try {
+          if (turnstileWidgetId !== null) window.turnstile.remove(turnstileWidgetId);
+          else window.turnstile.remove('#turnstileWidget');
+        } catch (e) {}
+      }
+      try { widget.innerHTML = ''; } catch (e) {}
+    }
+    turnstileReady = false;
+    turnstileWidgetId = null;
+    turnstileToken = '';
+    turnstilePrecheck = null;
+    var hint = $('turnstileHint');
+    if (hint) hint.classList.add('hidden');
+    if (removeBox) {
+      var stuck = $('verifyStuck');
+      if (stuck) stuck.classList.add('hidden');
+      var box = $('turnstileBox');
+      if (box) box.classList.add('hidden');
+    }
+  }
+  // 控件加载失败/初始化失败/卡住：隐藏控件本身，保留"验证异常 + 直接登录"出口
+  function onTurnstileFailed() {
+    if (!turnstile.enabled || turnstileFailed) return;
+    teardownTurnstileWidget(false);
+    $('verifyStuckText').textContent = 'Cloudflare 验证异常，请直接登录';
+    $('verifyStuck').classList.remove('hidden');
+  }
+
   // 验证卡住看门狗：验证框显示后 4.5 秒仍无 token（脚本连不上/一直转圈），
-  // 显示"Cloudflare 验证异常"提示 + 直接登录按钮，避免用户被验证卡死。
+  // 隐藏控件并显示"Cloudflare 验证异常"提示 + 直接登录按钮，避免用户被验证卡死。
   function armVerifyWatchdog() {
     clearVerifyWatchdog();
-    if (!turnstile.enabled) return;
+    if (!turnstile.enabled || turnstileFailed) return;
     verifyWatchdog = setTimeout(function () {
       if (!turnstileToken && !state.account) {
-        $('verifyStuckText').textContent = 'Cloudflare 验证异常，请直接登录';
-        $('verifyStuck').classList.remove('hidden');
-        $('turnstileHint').classList.add('hidden');
+        onTurnstileFailed();
       }
     }, 4500);
   }
@@ -1234,6 +1270,13 @@
       clearVerifyWatchdog();
       return;
     }
+    // 控件此前已出错/用户已点"直接登录"：不再加载该控件，保持隐藏
+    if (turnstileFailed) {
+      box.classList.add('hidden');
+      turnstileReady = false;
+      clearVerifyWatchdog();
+      return;
+    }
 
     box.classList.remove('hidden');
     $('turnstileHint').textContent = '请先完成人机验证';
@@ -1250,14 +1293,19 @@
   }
 
   function loadTurnstileScript(done) {
+    if (turnstileFailed) return;
     if (document.getElementById('turnstileScript')) {
       // 脚本标签在但可能还没加载完，轮询等待
       var wait = setInterval(function () {
+        if (turnstileFailed) { clearInterval(wait); return; }
         if (window.turnstile && typeof window.turnstile.render === 'function') {
           clearInterval(wait); done();
         }
       }, 100);
-      setTimeout(function () { clearInterval(wait); }, 10000);
+      setTimeout(function () {
+        clearInterval(wait);
+        if (!turnstileReady && !turnstileFailed) onTurnstileFailed();
+      }, 10000);
       return;
     }
     var s = document.createElement('script');
@@ -1265,18 +1313,19 @@
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     s.async = true;
     s.defer = true;
-    s.onload = function () { done(); };
+    s.onload = function () { if (!turnstileFailed) done(); };
     s.onerror = function () {
-      $('turnstileHint').textContent = '验证服务加载失败，请检查网络后刷新';
-      $('turnstileHint').classList.remove('hidden');
+      // 官方脚本加载失败：移除无效脚本标签，隐藏控件并给出直接登录出口
+      onTurnstileFailed();
+      try { s.parentNode && s.parentNode.removeChild(s); } catch (e) {}
     };
     document.head.appendChild(s);
   }
 
   function renderTurnstileWidget() {
-    if (turnstileReady) return;
+    if (turnstileReady || turnstileFailed) return;
     try {
-      window.turnstile.render('#turnstileWidget', {
+      turnstileWidgetId = window.turnstile.render('#turnstileWidget', {
         sitekey: turnstile.siteKey,
         callback: onTurnstileSuccess,
         'expired-callback': onTurnstileExpired,
@@ -1285,8 +1334,8 @@
       });
       turnstileReady = true;
     } catch (e) {
-      $('turnstileHint').textContent = '验证组件初始化失败，请刷新页面';
-      $('turnstileHint').classList.remove('hidden');
+      // 初始化失败：不再重试加载控件
+      onTurnstileFailed();
     }
   }
 
@@ -1334,7 +1383,7 @@
 
   // 登录取校验结果：复用与当前 token 匹配的预校验；否则现场校验兜底。
   function takeTurnstileResult(token) {
-    if (turnstileBypass) return Promise.resolve(true);
+    if (turnstileBypass || turnstileFailed) return Promise.resolve(true);
     if (turnstilePrecheck && turnstilePrecheck.token === token && turnstilePrecheck.promise) {
       return turnstilePrecheck.promise;
     }
@@ -1345,6 +1394,8 @@
   function resetTurnstile() {
     turnstileToken = '';
     turnstilePrecheck = null;
+    // 控件已移除/用户已选择直接登录：不再调用 reset，也不显示验证提示
+    if (turnstileFailed) return;
     if (turnstileReady && window.turnstile && typeof window.turnstile.reset === 'function') {
       try { window.turnstile.reset('#turnstileWidget'); } catch (e) {}
     }
@@ -1401,7 +1452,7 @@
   // 统一的人机验证门禁：返回 true 表示放行（或无需验证），false 表示拦截。
   // needTurnstile 时若无 token，给出提示并重置验证框，调用方直接中止。
   function gateTurnstile() {
-    if (!turnstile.enabled || turnstileBypass) return true;
+    if (!turnstile.enabled || turnstileBypass || turnstileFailed) return true;
     // 故障放行保险：若验证组件没渲染成功（如 challenges.cloudflare.com 连不上、
     // 脚本加载失败），用户根本无法完成验证，此时直接放行，避免把真人锁在外面。
     // 注意：turnstileReady 只在验证框真正渲染成功后才为 true。
@@ -1551,10 +1602,9 @@
     }
   });
   $('verifyBypassBtn').addEventListener('click', function () {
-    // 用户主动选择跳过验证：设置 bypass，清除提示，直接走登录
+    // 用户主动选择跳过验证：设置 bypass，直接移除/隐藏验证控件本身，不再加载，然后直接走登录
     turnstileBypass = true;
-    clearVerifyWatchdog();
-    $('turnstileHint').classList.add('hidden');
+    teardownTurnstileWidget(true);
     $('loginError').textContent = '';
     requestLogin();
   });
