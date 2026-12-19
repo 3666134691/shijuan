@@ -216,8 +216,16 @@
   </div>
 </div>
 
-<audio id="bgm" loop preload="none"></audio>
+<audio id="bgm" loop preload="auto" playsinline webkit-playsinline x5-playsinline></audio>
 <button class="btn btn-ghost music-toggle hidden" id="musicToggle" type="button">播放音乐</button>
+
+<div id="updateNotice" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="updateNoticeText">
+  <div class="overlay-backdrop"></div>
+  <div class="request-card">
+    <p id="updateNoticeText">数据发生变化，请重新登录</p>
+    <div class="request-dots"><i></i><i></i><i></i></div>
+  </div>
+</div>
 
 <div id="view-login" class="view login-shell login-page hidden">
   <section class="brand-panel">
@@ -350,16 +358,85 @@
   var REQUEST_DELAY = 600;
   var ANNOUNCE_SECONDS = 3;   // 资源加载完成后，公告停留时间
   var LOAD_MAX_MS = 8000;     // 加载最长等待（防止音乐过大或网络慢卡住）
+  var VERSION_CHECK_MS = 30000; // 每 30 秒检测一次数据版本
+  var PASSWORD_SALT = 'GaoLLC@2026!salt#v2'; // 与 data.json 中 passwordHash 的生成盐一致
+
+  // ---- SHA-256（带 UTF-8 编码），用于前端密码哈希比对，源码不出现明文密码 ----
+  var SHA256_K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  function sha256Rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+  function sha256(str) {
+    var bytes = [], i;
+    for (i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) bytes.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+      else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+        var c2 = str.charCodeAt(++i);
+        var cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+        bytes.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      } else bytes.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 - 56) bytes.push(0);
+    var high = Math.floor(bitLen / 4294967296);
+    var low = bitLen >>> 0;
+    bytes.push((high >>> 24) & 0xff, (high >>> 16) & 0xff, (high >>> 8) & 0xff, high & 0xff);
+    bytes.push((low >>> 24) & 0xff, (low >>> 16) & 0xff, (low >>> 8) & 0xff, low & 0xff);
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var w = new Array(64), result = '';
+    for (var off = 0; off < bytes.length; off += 64) {
+      for (i = 0; i < 16; i++) {
+        w[i] = ((bytes[off+i*4] << 24) | (bytes[off+i*4+1] << 16) | (bytes[off+i*4+2] << 8) | bytes[off+i*4+3]) | 0;
+      }
+      for (i = 16; i < 64; i++) {
+        var s0 = sha256Rotr(w[i-15],7) ^ sha256Rotr(w[i-15],18) ^ (w[i-15] >>> 3);
+        var s1 = sha256Rotr(w[i-2],17) ^ sha256Rotr(w[i-2],19) ^ (w[i-2] >>> 10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+      }
+      var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = sha256Rotr(e,6) ^ sha256Rotr(e,11) ^ sha256Rotr(e,25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + SHA256_K[i] + w[i]) | 0;
+        var S0 = sha256Rotr(a,2) ^ sha256Rotr(a,13) ^ sha256Rotr(a,22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) | 0;
+        h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+      }
+      H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+      H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+    }
+    for (i = 0; i < 8; i++) {
+      for (var j = 3; j >= 0; j--) {
+        var bb = (H[i] >>> (j*8)) & 255;
+        result += (bb < 16 ? '0' : '') + bb.toString(16);
+      }
+    }
+    return result;
+  }
+  function hashPassword(password) { return sha256(PASSWORD_SALT + password); }
+
   // 账户安全配置统一从 data.json 的 security 字段读取，页面只保留兜底默认值
+  // 密码以 passwordHash（加盐 SHA-256）形式保存，源码中不再出现明文
   var security = {
     defaultAccount: 'user',
     accounts: {
-      User: { password: '123456' },
-      root: { password: 'ssz584521', admin: true },
-      GaoLLC: { password: 'Harry123@', admin: true },
-      dad: { password: '', noPassword: true },
-      mum: { password: '', noPassword: true },
-      Google: { password: 'ssz584521' }
+      User: { passwordHash: 'c2e0a47f279ba27d9f7a851ec74737ce770950cbb328fbed6e25b0ac4444ecbd' },
+      root: { passwordHash: '847ac2c8ab7409f45cf521273bf023c6dfc00e7116eec5cabf6b2a8db337946d', admin: true },
+      GaoLLC: { passwordHash: '000bcfc353e2a2dd1354de54d7b18858190c45554815c5268a9fb16ee33fb21e', admin: true },
+      dad: { noPassword: true },
+      mum: { noPassword: true },
+      Google: { passwordHash: '847ac2c8ab7409f45cf521273bf023c6dfc00e7116eec5cabf6b2a8db337946d' }
     },
     quickLogins: ['GaoLLC', 'dad', 'mum', 'Google']
   };
@@ -586,31 +663,121 @@
     $('musicToggle').classList.remove('hidden');
     $('musicToggle').textContent = '播放音乐';
   }
+  function hideMusicButton() {
+    $('musicToggle').classList.add('hidden');
+  }
+  // 音乐地址带版本号：数据版本变化时 URL 变化，浏览器会强制重新下载
+  function musicSrc(url) {
+    if (!url) return url;
+    var v = [bgm.version, configVersion].filter(Boolean).join('-');
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v || String(Date.now()));
+  }
   function playCurrentSource(audio) {
     var result;
     try { result = audio.play(); } catch (e) { result = null; }
     if (result && typeof result.catch === 'function') {
-      result.catch(function () { showMusicButton(); });
+      result.then(function () { hideMusicButton(); }).catch(function () {
+        // 有声自动播放被浏览器拒绝：退而求其次静音播放（Chrome 允许静音自动播放），
+        // 等用户首次交互时再取消静音，实现接近"打开即播"的体验。
+        audio.muted = true;
+        var mutedResult;
+        try { mutedResult = audio.play(); } catch (e2) { mutedResult = null; }
+        if (mutedResult && typeof mutedResult.catch === 'function') {
+          mutedResult.then(function () { musicMutedAutoplay = true; hideMusicButton(); })
+                     .catch(function () { showMusicButton(); });
+        } else if (mutedResult) {
+          musicMutedAutoplay = true; hideMusicButton();
+        } else {
+          showMusicButton();
+        }
+      });
     } else if (!result) {
       showMusicButton();
     }
   }
+  var musicErrorBound = false;
+  var musicUnlockBound = false;
+  var musicMutedAutoplay = false; // 静音自动播放中，等待用户交互取消静音
   function startMusic() {
-    if (musicStarted || !bgm.url) return;
-    musicStarted = true;
+    if (!bgm.url) return;
     var audio = $('bgm');
-    var triedFallback = false;
-    audio.addEventListener('error', function () {
-      if (!triedFallback && bgm.fallbackUrl) {
-        triedFallback = true;
-        audio.src = bgm.fallbackUrl;
-        playCurrentSource(audio);
+    if (!musicErrorBound) {
+      musicErrorBound = true;
+      audio.addEventListener('error', function () {
+        if (audio.getAttribute('data-fallback') === '1') { showMusicButton(); return; }
+        if (bgm.fallbackUrl) {
+          audio.setAttribute('data-fallback', '1');
+          audio.src = musicSrc(bgm.fallbackUrl);
+          playCurrentSource(audio);
+        } else {
+          showMusicButton();
+        }
+      });
+    }
+    audio.setAttribute('data-fallback', '0');
+    audio.src = musicSrc(bgm.url);
+    if (!musicStarted) {
+      musicStarted = true;
+      bindMusicUnlock();
+    }
+    playCurrentSource(audio);
+  }
+  // Chrome/iOS/Safari 均禁止「无用户交互」自动播放有声媒体：
+  // 监听首次及后续交互，播放成功后才移除监听；失败则保留，用户再点页面任意处都会重试。
+  function bindMusicUnlock() {
+    if (musicUnlockBound) return;
+    musicUnlockBound = true;
+    function detach() {
+      document.removeEventListener('touchstart', unlock, true);
+      document.removeEventListener('click', unlock, true);
+      musicUnlockBound = false;
+    }
+    function unlock(event) {
+      // 点音乐按钮时交给按钮自身逻辑处理，避免重复切换
+      if (event && event.target && event.target.closest && event.target.closest('#musicToggle')) return;
+      var audio = $('bgm');
+      if (!audio || !bgm.url) return;
+      // 静音自动播放中：用户交互即取消静音，立即出声（以标志为准，不依赖 paused）
+      if (musicMutedAutoplay) {
+        audio.muted = false;
+        musicMutedAutoplay = false;
+        // 保险：若静音播放因故暂停，交互时也重新有声播放
+        if (audio.paused) {
+          var r;
+          try { r = audio.play(); } catch (e) { r = null; }
+          if (r && typeof r.catch === 'function') r.catch(function () {});
+        }
+        hideMusicButton(); detach();
+        return;
+      }
+      if (!audio.paused) { detach(); return; }
+      if (!audio.getAttribute('src')) audio.src = musicSrc(bgm.url);
+      audio.muted = false; // 用户交互后可有声播放
+      var result;
+      try { result = audio.play(); } catch (e) { result = null; }
+      if (result && typeof result.then === 'function') {
+        result.then(function () { hideMusicButton(); detach(); })
+              .catch(function () { showMusicButton(); }); // 保留监听，等待下次交互重试
+      } else if (result) {
+        hideMusicButton(); detach();
       } else {
         showMusicButton();
       }
-    });
-    audio.src = bgm.url;
-    playCurrentSource(audio);
+    }
+    document.addEventListener('touchstart', unlock, true);
+    document.addEventListener('click', unlock, true);
+  }
+  // 数据版本变化时：重置并重新下载音乐
+  function reloadMusic() {
+    musicStarted = false;
+    musicMutedAutoplay = false;
+    var audio = $('bgm');
+    try { audio.pause(); } catch (e) {}
+    audio.muted = false;
+    audio.removeAttribute('src');
+    try { audio.load(); } catch (e) {}
+    showMusicButton();
+    startMusic();
   }
 
   function showRequest() {
@@ -811,9 +978,18 @@
     }
     var config = accounts[matched] || {};
     var needPassword = !config.noPassword;
-    if (needPassword && String(config.password == null ? '' : config.password) !== password) {
-      $('loginError').textContent = '账号或密码错误，请联系 3666134691@qq.com';
-      return;
+    if (needPassword) {
+      // 优先使用加盐哈希比对；若旧配置仍为明文 password，则兼容明文比对
+      var ok = false;
+      if (config.passwordHash) {
+        ok = String(config.passwordHash).toLowerCase() === hashPassword(password);
+      } else if (config.password != null) {
+        ok = String(config.password) === password;
+      }
+      if (!ok) {
+        $('loginError').textContent = '账号或密码错误，请联系 3666134691@qq.com';
+        return;
+      }
     }
     loginAs(matched);
   }
@@ -936,10 +1112,20 @@
   $('viewerPrintBtn').addEventListener('click', printPage);
   $('musicToggle').addEventListener('click', function () {
     var audio = $('bgm');
-    if (audio.paused) {
-      var result = audio.play();
-      if (result && typeof result.catch === 'function') result.catch(function () {});
+    if (!audio.paused && audio.muted) {
+      // 静音自动播放中：点击取消静音
+      audio.muted = false;
+      musicMutedAutoplay = false;
       $('musicToggle').textContent = '暂停音乐';
+    } else if (audio.paused) {
+      if (!audio.src || !audio.getAttribute('src')) audio.src = musicSrc(bgm.url);
+      audio.muted = false;
+      var result = audio.play();
+      if (result && typeof result.catch === 'function') {
+        result.then(function () { $('musicToggle').textContent = '暂停音乐'; }).catch(function () {});
+      } else {
+        $('musicToggle').textContent = '暂停音乐';
+      }
     } else {
       audio.pause();
       $('musicToggle').textContent = '播放音乐';
@@ -951,8 +1137,7 @@
     if (event.key === 'ArrowRight') $('nextBtn').click();
   });
 
-  showLoadingCheck();
-  loadConfig().then(function (data) {
+  function applyConfig(data) {
     papers = (data && data.papers) || [];
     updates = (data && data.updates) || [];
     announcements = (data && data.announcements) || [];
@@ -960,20 +1145,89 @@
     bgm = (data && data.bgm) || bgm;
     if (data && data.security && data.security.accounts) {
       security = data.security;
-      $('account').value = security.defaultAccount || 'user';
-      $('password').value = '';
     }
     renderQuickLogins();
     fillLoadingAnnouncement();
+  }
+
+  // 当前数据指纹：version + generatedAt，任一变化即视为数据更新
+  var currentFingerprint = '';
+  function fingerprintOf(data) {
+    return String(data && data.version || '') + '|' + String(data && data.generatedAt || '');
+  }
+
+  function showUpdateNotice() {
+    $('updateNoticeText').textContent = '数据发生变化，请重新登录';
+    $('updateNotice').classList.remove('hidden');
+  }
+  function handleDataChanged(newData) {
+    // 应用最新数据，并让音乐/通知随版本指纹一起强制刷新
+    currentFingerprint = fingerprintOf(newData);
+    applyConfig(newData);
+    reloadMusic();
+    // 清除登录态，强制回到第一个界面（登录页）重新登录
+    unpersist();
+    state.account = null;
+    state.keyword = '';
+    state.subject = '';
+    $('keyword').value = '';
+    $('subjectSelect').value = '';
+    $('account').value = security.defaultAccount || 'user';
+    $('password').value = '';
+    $('loginError').textContent = '';
+    show('login');
+    // 短暂展示橙色提示后自动关闭
+    showUpdateNotice();
+    setTimeout(function () { $('updateNotice').classList.add('hidden'); }, 2500);
+  }
+
+  function checkVersion() {
+    if (requestBusy) return; // 正在请求过渡中不打扰
+    var url = 'data.json?t=' + Date.now();
+    var handled = false;
+    function apply(data) {
+      if (handled || !data) return;
+      handled = true;
+      var fp = fingerprintOf(data);
+      if (currentFingerprint && fp !== currentFingerprint) {
+        handleDataChanged(data);
+      }
+    }
+    if (window.fetch) {
+      window.fetch(url, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(apply).catch(function () {});
+    } else {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { apply(JSON.parse(xhr.responseText)); } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+  }
+
+  showLoadingCheck();
+  loadConfig().then(function (data) {
+    applyConfig(data);
+    currentFingerprint = fingerprintOf(data);
+    $('account').value = security.defaultAccount || 'user';
+    $('password').value = '';
     setLoadingProgress(40, '正在加载资源…');
     preloadResources(
       function (pct) { setLoadingProgress(pct, '正在加载资源…'); },
       beginAnnouncementCountdown
     );
+    // 启动每 30 秒的版本检测
+    setInterval(checkVersion, VERSION_CHECK_MS);
   }).catch(function (error) {
     $('loadingWarning').textContent = '配置读取失败：' + (error && error.message ? error.message : '未知错误') + '；请确认 data.json 与页面在同一目录。';
     $('loadingWarning').classList.remove('hidden');
     beginAnnouncementCountdown();
+    setInterval(checkVersion, VERSION_CHECK_MS);
   });
 })();
 </script>

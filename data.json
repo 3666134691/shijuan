@@ -108,26 +108,24 @@
     "contactEmail": "3666134691@qq.com",
     "accounts": {
       "User": {
-        "password": "123456"
+        "passwordHash": "c2e0a47f279ba27d9f7a851ec74737ce770950cbb328fbed6e25b0ac4444ecbd"
       },
       "root": {
-        "password": "ssz584521",
-        "admin": true
+        "admin": true,
+        "passwordHash": "847ac2c8ab7409f45cf521273bf023c6dfc00e7116eec5cabf6b2a8db337946d"
       },
       "GaoLLC": {
-        "password": "Harry123@",
-        "admin": true
+        "admin": true,
+        "passwordHash": "000bcfc353e2a2dd1354de54d7b18858190c45554815c5268a9fb16ee33fb21e"
       },
       "dad": {
-        "password": "",
         "noPassword": true
       },
       "mum": {
-        "password": "",
         "noPassword": true
       },
       "Google": {
-        "password": "ssz584521"
+        "passwordHash": "847ac2c8ab7409f45cf521273bf023c6dfc00e7116eec5cabf6b2a8db337946d"
       }
     },
     "quickLogins": [
