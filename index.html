@@ -155,6 +155,8 @@
     .viewer-foot { text-align:center; margin:0 0 18px; font-size:12px; }
 
     .music-toggle { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:20px; box-shadow:0 4px 16px rgba(31,45,80,.2); }
+    .music-toggle.music-hint { background:#ff9800; color:#fff; font-weight:700; animation:musicPulse 1.4s ease-in-out infinite; }
+    @keyframes musicPulse { 0%,100% { box-shadow:0 4px 16px rgba(255,152,0,.35); } 50% { box-shadow:0 4px 24px rgba(255,152,0,.85); } }
 
     @media (max-width:980px) {
       .login-grid { grid-template-columns:1fr; gap:20px; }
@@ -659,12 +661,16 @@
     startMusic();
   }
 
-  function showMusicButton() {
+  function showMusicButton(label) {
     $('musicToggle').classList.remove('hidden');
-    $('musicToggle').textContent = '播放音乐';
+    $('musicToggle').textContent = label || '播放音乐';
+    // 静音兜底时用醒目橙色提示，引导用户点一下开启声音
+    if (label === '开启声音') $('musicToggle').classList.add('music-hint');
+    else $('musicToggle').classList.remove('music-hint');
   }
   function hideMusicButton() {
     $('musicToggle').classList.add('hidden');
+    $('musicToggle').classList.remove('music-hint');
   }
   // 音乐地址带版本号：数据版本变化时 URL 变化，浏览器会强制重新下载
   function musicSrc(url) {
@@ -672,50 +678,83 @@
     var v = [bgm.version, configVersion].filter(Boolean).join('-');
     return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v || String(Date.now()));
   }
+  // 候选音源：同源 -> 图床 -> jsdelivr，任一加载失败自动切下一个
+  function musicSources() {
+    var list = [];
+    if (bgm.url) list.push(bgm.url);
+    if (bgm.fallbackUrl) list.push(bgm.fallbackUrl);
+    if (bgm.fallbackUrl2) list.push(bgm.fallbackUrl2);
+    return list;
+  }
+  // 真正开始播放：先尝试有声；被 Chrome 拒绝则静音自动播放（Chrome 明确允许静音），
+  // 静音成功时显示醒目"开启声音"按钮，用户点按钮或页面任意处即解除静音出声。
   function playCurrentSource(audio) {
     var result;
     try { result = audio.play(); } catch (e) { result = null; }
-    if (result && typeof result.catch === 'function') {
-      result.then(function () { hideMusicButton(); }).catch(function () {
-        // 有声自动播放被浏览器拒绝：退而求其次静音播放（Chrome 允许静音自动播放），
-        // 等用户首次交互时再取消静音，实现接近"打开即播"的体验。
-        audio.muted = true;
-        var mutedResult;
-        try { mutedResult = audio.play(); } catch (e2) { mutedResult = null; }
-        if (mutedResult && typeof mutedResult.catch === 'function') {
-          mutedResult.then(function () { musicMutedAutoplay = true; hideMusicButton(); })
-                     .catch(function () { showMusicButton(); });
-        } else if (mutedResult) {
-          musicMutedAutoplay = true; hideMusicButton();
-        } else {
-          showMusicButton();
-        }
+    if (result && typeof result.then === 'function') {
+      result.then(function () {
+        // 有声播放成功（用户已有交互/站点媒体参与度高）
+        musicMutedAutoplay = false;
+        hideMusicButton();
+      }).catch(function () {
+        startMutedPlayback(audio);
       });
-    } else if (!result) {
-      showMusicButton();
+    } else if (result) {
+      musicMutedAutoplay = false;
+      hideMusicButton();
+    } else {
+      startMutedPlayback(audio);
+    }
+  }
+  // 静音兜底播放：这是安卓 Chrome 上能实现"后台自动播放"的可靠方式
+  function startMutedPlayback(audio) {
+    audio.muted = true;
+    var mutedResult;
+    try { mutedResult = audio.play(); } catch (e) { mutedResult = null; }
+    if (mutedResult && typeof mutedResult.then === 'function') {
+      mutedResult.then(function () {
+        musicMutedAutoplay = true;
+        // 关键修复：静音时保留醒目的"开启声音"入口，而不是隐藏按钮
+        showMusicButton('开启声音');
+      }).catch(function () {
+        musicMutedAutoplay = false;
+        showMusicButton('播放音乐'); // 连静音也失败，等待手动点击
+      });
+    } else if (mutedResult) {
+      musicMutedAutoplay = true;
+      showMusicButton('开启声音');
+    } else {
+      musicMutedAutoplay = false;
+      showMusicButton('播放音乐');
     }
   }
   var musicErrorBound = false;
   var musicUnlockBound = false;
   var musicMutedAutoplay = false; // 静音自动播放中，等待用户交互取消静音
+  var musicSourceIndex = 0;       // 当前使用的音源索引（同源 -> 图床 -> jsdelivr）
+  var musicSourcesCache = [];
   function startMusic() {
-    if (!bgm.url) return;
+    musicSourcesCache = musicSources();
+    if (!musicSourcesCache.length) return;
+    musicSourceIndex = 0;
     var audio = $('bgm');
     if (!musicErrorBound) {
       musicErrorBound = true;
       audio.addEventListener('error', function () {
-        if (audio.getAttribute('data-fallback') === '1') { showMusicButton(); return; }
-        if (bgm.fallbackUrl) {
-          audio.setAttribute('data-fallback', '1');
-          audio.src = musicSrc(bgm.fallbackUrl);
+        // 当前音源加载失败，自动切到下一个候选
+        if (musicSourceIndex < musicSourcesCache.length - 1) {
+          audio.muted = false;
+          musicMutedAutoplay = false;
+          musicSourceIndex += 1;
+          audio.src = musicSrc(musicSourcesCache[musicSourceIndex]);
           playCurrentSource(audio);
         } else {
-          showMusicButton();
+          musicMutedAutoplay = false;
+          showMusicButton('播放音乐');
         }
       });
     }
-    audio.setAttribute('data-fallback', '0');
-    audio.src = musicSrc(bgm.url);
+    audio.src = musicSrc(musicSourcesCache[0]);
     if (!musicStarted) {
       musicStarted = true;
       bindMusicUnlock();
@@ -736,32 +775,27 @@
       // 点音乐按钮时交给按钮自身逻辑处理，避免重复切换
       if (event && event.target && event.target.closest && event.target.closest('#musicToggle')) return;
       var audio = $('bgm');
-      if (!audio || !bgm.url) return;
+      if (!audio || !musicSourcesCache.length) return;
       // 静音自动播放中：用户交互即取消静音，立即出声（以标志为准，不依赖 paused）
       if (musicMutedAutoplay) {
         audio.muted = false;
         musicMutedAutoplay = false;
-        // 保险：若静音播放因故暂停，交互时也重新有声播放
-        if (audio.paused) {
-          var r;
-          try { r = audio.play(); } catch (e) { r = null; }
-          if (r && typeof r.catch === 'function') r.catch(function () {});
-        }
+        audio.play();
         hideMusicButton(); detach();
         return;
       }
       if (!audio.paused) { detach(); return; }
-      if (!audio.getAttribute('src')) audio.src = musicSrc(bgm.url);
+      if (!audio.getAttribute('src')) audio.src = musicSrc(musicSourcesCache[musicSourceIndex] || musicSourcesCache[0]);
       audio.muted = false; // 用户交互后可有声播放
       var result;
       try { result = audio.play(); } catch (e) { result = null; }
       if (result && typeof result.then === 'function') {
         result.then(function () { hideMusicButton(); detach(); })
-              .catch(function () { showMusicButton(); }); // 保留监听，等待下次交互重试
+              .catch(function () { showMusicButton('播放音乐'); }); // 保留监听，等待下次交互重试
       } else if (result) {
         hideMusicButton(); detach();
       } else {
-        showMusicButton();
+        showMusicButton('播放音乐');
       }
     }
     document.addEventListener('touchstart', unlock, true);
@@ -771,12 +805,13 @@
   function reloadMusic() {
     musicStarted = false;
     musicMutedAutoplay = false;
+    musicSourceIndex = 0;
     var audio = $('bgm');
     try { audio.pause(); } catch (e) {}
     audio.muted = false;
     audio.removeAttribute('src');
     try { audio.load(); } catch (e) {}
-    showMusicButton();
+    showMusicButton('播放音乐');
     startMusic();
   }
 
@@ -1113,22 +1148,22 @@
   $('musicToggle').addEventListener('click', function () {
     var audio = $('bgm');
     if (!audio.paused && audio.muted) {
-      // 静音自动播放中：点击取消静音
+      // 静音自动播放中：点击取消静音（"开启声音"按钮）
       audio.muted = false;
       musicMutedAutoplay = false;
-      $('musicToggle').textContent = '暂停音乐';
+      hideMusicButton();
     } else if (audio.paused) {
-      if (!audio.src || !audio.getAttribute('src')) audio.src = musicSrc(bgm.url);
+      if (!audio.getAttribute('src')) audio.src = musicSrc(musicSourcesCache[musicSourceIndex] || bgm.url);
       audio.muted = false;
       var result = audio.play();
-      if (result && typeof result.catch === 'function') {
-        result.then(function () { $('musicToggle').textContent = '暂停音乐'; }).catch(function () {});
+      if (result && typeof result.then === 'function') {
+        result.then(function () { hideMusicButton(); }).catch(function () {});
       } else {
-        $('musicToggle').textContent = '暂停音乐';
+        hideMusicButton();
       }
     } else {
       audio.pause();
-      $('musicToggle').textContent = '播放音乐';
+      showMusicButton('播放音乐');
     }
   });
   document.addEventListener('keydown', function (event) {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19 08:42:18",
+  "generatedAt": "2026-12-19 08:54:30",
   "source": "桌面/试卷清单.docx",
   "papers": [
     {
@@ -99,9 +99,10 @@
   "version": "2.0.0",
   "bgm": {
     "url": "./bgm.mp3",
-    "version": "1797640938",
+    "version": "1797641670",
     "name": "背景音乐",
-    "fallbackUrl": "https://cdn.jsdelivr.net/gh/3666134691/gaollc-assets@main/bgm.mp3"
+    "fallbackUrl": "https://imgbed.heliar.top/i/2RwhKlBp0m20tO_Y_bgm.mp3",
+    "fallbackUrl2": "https://cdn.jsdelivr.net/gh/3666134691/gaollc-assets@main/bgm.mp3"
   },
   "security": {
     "defaultAccount": "user",
