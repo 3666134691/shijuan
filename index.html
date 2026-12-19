@@ -54,6 +54,9 @@
     .turnstile-box { margin:6px 0 4px; }
     .turnstile-hint { color:#a6521c; font-size:12px; margin-top:2px; }
     .turnstile-hint.hidden { display:none; }
+    .verify-stuck { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; padding:8px 10px; border:1px solid #fcd9a8; background:#fff7ea; border-radius:8px; color:#9a3412; font-size:13px; }
+    .verify-stuck.hidden { display:none; }
+    .verify-stuck .btn { padding:6px 12px; font-size:13px; white-space:nowrap; }
     .notice-link:hover { text-decoration:underline; }
     .quick-box { border-left:1px solid var(--border); padding-left:24px; }
     .quick-box h3 { margin:0 0 12px; font-size:15px; font-weight:600; }
@@ -304,6 +307,10 @@
           <div id="turnstileBox" class="turnstile-box hidden">
             <div class="cf-turnstile" id="turnstileWidget" data-sitekey="" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileError"></div>
             <div class="turnstile-hint" id="turnstileHint">请先完成人机验证</div>
+            <div class="verify-stuck hidden" id="verifyStuck">
+              <span id="verifyStuckText">Cloudflare 验证异常</span>
+              <button class="btn btn-ghost" id="verifyBypassBtn" type="button">直接登录</button>
+            </div>
           </div>
           <div class="error" id="loginError" role="alert"></div>
           <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录</button>
@@ -509,6 +516,8 @@
   var turnstileReady = false;      // 验证框是否已渲染
   var turnstileToken = '';         // 当前验证 token（校验一次后作废，需重新获取）
   var turnstilePrecheck = null;    // 打勾后后台预校验缓存：{ token, promise }，登录时直接复用，避免现场等待
+  var turnstileBypass = false;     // 验证异常时用户点"直接登录"，跳过人机验证
+  var verifyWatchdog = null;       // 验证卡住看门狗定时器
 
   var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
   var papers = [];
@@ -850,6 +859,11 @@
     // 导致 play() 时音频未就绪而被 Chrome 拒绝有声 → 弹"开启声音"）。仅当 URL 不同、或预加载
     // 阶段音频已出错（此时 error 监听还没绑定）才重设，重设会触发 error → 切换下一个音源。
     if (audio.error || audio.getAttribute('src') !== targetUrl) audio.src = targetUrl;
+    // 关键：进入时强制有声。若之前处于静音自动播放状态，play() 虽成功但仍是静音，
+    // 而 playCurrentSource 会误判为成功并隐藏"开启声音"按钮 → 用户看到"点了确定却没声音"。
+    // 这里在用户手势（点确定/空格）中取消静音，保证立即出声。
+    audio.muted = false;
+    musicMutedAutoplay = false;
     if (!musicStarted) {
       musicStarted = true;
       bindMusicUnlock();
@@ -909,29 +923,29 @@
     showMusicButton('播放音乐');
     startMusic();
   }
-  // 数据变化弹窗点"确定"：关闭弹窗并让音乐从当前进度继续，绝不从头播。
-  // 不重设 audio.src（重设会从头缓冲），仅在确实暂停时调用 play()。
+  // 数据变化弹窗点"确定"：关闭弹窗并立即有声播放音乐，绝不从头播。
+  // 借这次真实点击强制取消静音 + play()；不重设已有 src（重设会从头缓冲）。
   function resumeMusic() {
     $('updateNotice').classList.add('hidden');
     if (!musicSourcesCache.length) musicSourcesCache = musicSources();
     var audio = $('bgm');
-    if (!audio || !audio.getAttribute('src')) return;
-    // 静音待解锁状态：借这次真实点击取消静音、正常出声
-    if (musicMutedAutoplay) {
-      audio.muted = false;
-      musicMutedAutoplay = false;
-      hideMusicButton();
+    if (!audio) return;
+    // 仅在完全没有 src 时才补设（用当前音源，不从头重设已有 src）
+    if (!audio.getAttribute('src') && musicSourcesCache.length) {
+      audio.src = musicSrc(musicSourcesCache[musicSourceIndex] || musicSourcesCache[0]);
     }
-    if (audio.paused) {
-      var result;
-      try { result = audio.play(); } catch (e) { result = null; }
-      if (result && typeof result.then === 'function') {
-        result.then(function () { hideMusicButton(); }).catch(function () { showMusicButton('开启声音'); });
-      } else {
-        showMusicButton('播放音乐');
-      }
-    } else {
+    // 无条件借这次真实点击强制有声：取消静音并播放，不依赖 paused 判断
+    audio.muted = false;
+    musicMutedAutoplay = false;
+    var result;
+    try { result = audio.play(); } catch (e) { result = null; }
+    if (result && typeof result.then === 'function') {
+      result.then(function () { hideMusicButton(); })
+            .catch(function () { showMusicButton('开启声音'); });
+    } else if (result) {
       hideMusicButton();
+    } else {
+      showMusicButton('播放音乐');
     }
   }
 
@@ -1125,6 +1139,7 @@
   // 全局回调：Turnstile 官方脚本校验通过后调用，拿到 token
   function onTurnstileSuccess(token) {
     turnstileToken = token || '';
+    clearVerifyWatchdog();
     $('turnstileHint').classList.add('hidden');
     // 打勾即后台预校验：把慢请求藏在用户填密码/点账户的时间里，点登录时直接复用结果
     precheckTurnstile(turnstileToken);
@@ -1145,6 +1160,25 @@
   window.onTurnstileExpired = onTurnstileExpired;
   window.onTurnstileError = onTurnstileError;
 
+  // 验证卡住看门狗：验证框显示后 4.5 秒仍无 token（脚本连不上/一直转圈），
+  // 显示"Cloudflare 验证异常"提示 + 直接登录按钮，避免用户被验证卡死。
+  function armVerifyWatchdog() {
+    clearVerifyWatchdog();
+    if (!turnstile.enabled) return;
+    verifyWatchdog = setTimeout(function () {
+      if (!turnstileToken && !state.account) {
+        $('verifyStuckText').textContent = 'Cloudflare 验证异常，请直接登录';
+        $('verifyStuck').classList.remove('hidden');
+        $('turnstileHint').classList.add('hidden');
+      }
+    }, 4500);
+  }
+  function clearVerifyWatchdog() {
+    if (verifyWatchdog) { clearTimeout(verifyWatchdog); verifyWatchdog = null; }
+    var stuck = $('verifyStuck');
+    if (stuck) stuck.classList.add('hidden');
+  }
+
   // 根据配置应用 Turnstile：加载官方脚本并渲染验证框
   function applyTurnstile() {
     var cfg = (security && security.turnstile) || {};
@@ -1163,6 +1197,7 @@
       turnstileReady = false;
       turnstileToken = '';
       turnstilePrecheck = null;
+      clearVerifyWatchdog();
       return;
     }
 
@@ -1170,6 +1205,7 @@
     $('turnstileHint').textContent = '请先完成人机验证';
     $('turnstileHint').classList.remove('hidden');
     widget.setAttribute('data-sitekey', turnstile.siteKey);
+    armVerifyWatchdog();
 
     // 脚本已加载则直接渲染；否则注入官方脚本，加载完成后渲染
     if (window.turnstile && typeof window.turnstile.render === 'function') {
@@ -1264,6 +1300,7 @@
 
   // 登录取校验结果：复用与当前 token 匹配的预校验；否则现场校验兜底。
   function takeTurnstileResult(token) {
+    if (turnstileBypass) return Promise.resolve(true);
     if (turnstilePrecheck && turnstilePrecheck.token === token && turnstilePrecheck.promise) {
       return turnstilePrecheck.promise;
     }
@@ -1290,6 +1327,8 @@
     $('keyword').value = '';
     $('subjectSelect').value = '';
     $('loginError').textContent = '';
+    clearVerifyWatchdog();
+    turnstileBypass = false; // 每次成功登录后复位，下次登录重新验证
     persist();
     show('home');
   }
@@ -1328,7 +1367,7 @@
   // 统一的人机验证门禁：返回 true 表示放行（或无需验证），false 表示拦截。
   // needTurnstile 时若无 token，给出提示并重置验证框，调用方直接中止。
   function gateTurnstile() {
-    if (!turnstile.enabled) return true;
+    if (!turnstile.enabled || turnstileBypass) return true;
     // 故障放行保险：若验证组件没渲染成功（如 challenges.cloudflare.com 连不上、
     // 脚本加载失败），用户根本无法完成验证，此时直接放行，避免把真人锁在外面。
     // 注意：turnstileReady 只在验证框真正渲染成功后才为 true。
@@ -1467,6 +1506,14 @@
   $('checkUpdateBtn').addEventListener('click', checkVersionManually);
   $('checkUpdateLoginBtn').addEventListener('click', checkVersionManually);
   $('updateConfirmBtn').addEventListener('click', resumeMusic);
+  $('verifyBypassBtn').addEventListener('click', function () {
+    // 用户主动选择跳过验证：设置 bypass，清除提示，直接走登录
+    turnstileBypass = true;
+    clearVerifyWatchdog();
+    $('turnstileHint').classList.add('hidden');
+    $('loginError').textContent = '';
+    requestLogin();
+  });
   $('loadingCloseBtn').addEventListener('click', closeLoading);
   $('menuToggle').addEventListener('click', function () {
     var shell = $('appShell');
