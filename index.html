@@ -157,8 +157,8 @@
     .music-toggle { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:20px; box-shadow:0 4px 16px rgba(31,45,80,.2); }
     .music-toggle.music-hint { background:#ff9800; color:#fff; font-weight:700; animation:musicPulse 1.4s ease-in-out infinite; }
     @keyframes musicPulse { 0%,100% { box-shadow:0 4px 16px rgba(255,152,0,.35); } 50% { box-shadow:0 4px 24px rgba(255,152,0,.85); } }
-    .loading-enter { padding:13px 24px; font-size:16px; animation:enterPulse 1.6s ease-in-out infinite; }
-    @keyframes enterPulse { 0%,100% { box-shadow:0 1px 3px rgba(31,45,80,.16); } 50% { box-shadow:0 4px 20px rgba(47,95,215,.5); } }
+    .loading-enter { background:#ff9800; color:#fff; padding:14px 28px; font-size:16px; font-weight:700; border-color:#ff9800; }
+    .loading-enter:hover { background:#f57c00; border-color:#f57c00; color:#fff; }
     .dev-card { position:relative; width:100%; max-width:560px; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); overflow:hidden; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
     .dev-head { background:#1f2937; color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; }
     .dev-head h2 { margin:0; font-size:17px; font-weight:600; }
@@ -219,7 +219,7 @@
       <div class="loading-warning hidden" id="loadingWarning"></div>
     </div>
     <div class="loading-foot">
-      <button class="btn btn-primary hidden loading-enter" id="loadingEnterBtn" type="button">点击进入（或按空格键）</button>
+      <button class="btn btn-primary hidden loading-enter" id="loadingEnterBtn" type="button">确定</button>
       <button class="btn btn-primary hidden" id="loadingCloseBtn" type="button">关闭</button>
     </div>
   </div>
@@ -675,11 +675,23 @@
     }
   }
 
+  // 判断是否为触屏/移动设备（用 UA + 触摸能力，避免把带触摸的笔记本误判）
+  function isMobileDevice() {
+    var ua = navigator.userAgent || '';
+    var mobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+    var touchOnly = ('ontouchstart' in window) && (navigator.maxTouchPoints > 1) && !window.matchMedia('(pointer:fine)').matches;
+    return mobileUA || touchOnly;
+  }
+  // 按钮文案：电脑端提示按空格键进入，手机端只显示"确定"
+  function applyEnterLabel() {
+    $('loadingEnterBtn').textContent = isMobileDevice() ? '确定' : '按空格键进入';
+  }
   // 资源加载完成后：不再自动倒计时进入，改为等待用户主动点击进入/按空格键。
   // 这样用户手势与 startMusic() 处于同一调用栈，安卓 Chrome 允许有声自动播放。
   function beginAnnouncementCountdown() {
     if (loadingMode !== 'check') return;
     setLoadingProgress(100, '资源已就绪');
+    applyEnterLabel();
     $('loadingEnterBtn').classList.remove('hidden');
   }
 
