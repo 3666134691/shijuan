@@ -243,7 +243,7 @@
 <div id="requestWindow" class="overlay hidden" role="dialog" aria-modal="true">
   <div class="overlay-backdrop"></div>
   <div class="request-card">
-    <p>不要关闭窗口，请稍候</p>
+    <p id="requestText">不要关闭窗口，请稍候</p>
     <div class="request-dots"><i></i><i></i><i></i></div>
   </div>
 </div>
@@ -305,6 +305,7 @@
           <div class="error" id="loginError" role="alert"></div>
           <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录</button>
           <button class="notice-link" id="noticeLink" type="button">查看公告</button>
+          <button class="notice-link" id="checkUpdateLoginBtn" type="button">🔄 检查更新</button>
           <p class="login-hint">无法登入？联系 <a href="mailto:3666134691@qq.com">3666134691@qq.com</a></p>
         </div>
         <div class="quick-box">
@@ -327,6 +328,7 @@
     <div class="topbar-user">
       <button class="btn btn-ghost menu-toggle" id="menuToggle" type="button">☰ 菜单</button>
       <span id="welcomeHome">欢迎您</span>
+      <button class="btn btn-ghost" id="checkUpdateBtn" type="button" title="检查版本更新">🔄 检查更新</button>
       <button class="btn btn-ghost hidden" id="devBtn" type="button" title="开发者模式">🛠 开发者</button>
       <button class="btn btn-ghost" id="logoutBtn">退出</button>
     </div>
@@ -1435,6 +1437,8 @@
   $('logoutBtn').addEventListener('click', logout);
   $('viewerLogoutBtn').addEventListener('click', logout);
   $('noticeLink').addEventListener('click', showLoadingView);
+  $('checkUpdateBtn').addEventListener('click', checkVersionManually);
+  $('checkUpdateLoginBtn').addEventListener('click', checkVersionManually);
   $('loadingCloseBtn').addEventListener('click', closeLoading);
   $('menuToggle').addEventListener('click', function () {
     var shell = $('appShell');
@@ -1608,9 +1612,11 @@
     return String(data && data.version || '') + '|' + String(data && data.generatedAt || '');
   }
 
-  function showUpdateNotice() {
-    $('updateNoticeText').textContent = '数据发生变化，你被迫下线';
+  function showUpdateNotice(text) {
+    $('updateNoticeText').textContent = text || '数据发生变化，你被迫下线';
     $('updateNotice').classList.remove('hidden');
+    clearTimeout(showUpdateNotice._timer);
+    showUpdateNotice._timer = setTimeout(function () { $('updateNotice').classList.add('hidden'); }, 2500);
   }
   function handleDataChanged(newData) {
     // 应用最新数据，并让音乐/通知随版本指纹一起强制刷新
@@ -1630,7 +1636,6 @@
     show('login');
     // 短暂展示橙色提示后自动关闭
     showUpdateNotice();
-    setTimeout(function () { $('updateNotice').classList.add('hidden'); }, 2500);
   }
 
   function checkVersion() {
@@ -1658,6 +1663,56 @@
           try { apply(JSON.parse(xhr.responseText)); } catch (e) {}
         }
       };
+      xhr.send();
+    }
+  }
+
+  // 所有用户可用：手动检测版本更新
+  function checkVersionManually() {
+    if (requestBusy) return;
+    requestBusy = true;
+    var reqText = $('requestText');
+    if (reqText) reqText.textContent = '正在检查更新…';
+    $('requestWindow').classList.remove('hidden');
+
+    var url = 'data.json?t=' + Date.now();
+    var handled = false;
+    var finished = false;
+    function finish(msg) {
+      if (finished) return;
+      finished = true;
+      requestBusy = false;
+      $('requestWindow').classList.add('hidden');
+      if (reqText) reqText.textContent = '不要关闭窗口，请稍候';
+      if (msg) showUpdateNotice(msg);
+    }
+    var timer = setTimeout(function () { finish('检查超时，请稍后重试'); }, 8000);
+    function apply(data) {
+      if (handled || !data) return;
+      handled = true;
+      clearTimeout(timer);
+      var fp = fingerprintOf(data);
+      if (currentFingerprint && fp !== currentFingerprint) {
+        handleDataChanged(data); // 有更新：走被迫下线流程（内部会弹提示）
+        finish();
+      } else {
+        finish('当前已是最新版本');
+      }
+    }
+    if (window.fetch) {
+      window.fetch(url, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(apply).catch(function () { clearTimeout(timer); finish('检查失败，请检查网络'); });
+    } else {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { apply(JSON.parse(xhr.responseText)); } catch (e) { clearTimeout(timer); finish('检查失败，请重试'); }
+        } else { clearTimeout(timer); finish('检查失败，请重试'); }
+      };
+      xhr.onerror = function () { clearTimeout(timer); finish('检查失败，请检查网络'); };
       xhr.send();
     }
   }
