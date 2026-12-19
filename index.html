@@ -649,13 +649,16 @@
     // 兜底：无论网络如何，最长 LOAD_MAX_MS 后强制完成
     setTimeout(complete, LOAD_MAX_MS);
 
+    // 图床优先：GitHub 同源在国内慢（可能卡十几秒），图床/CDN 快得多。
+    // 顺序：图床 -> jsdelivr -> 同源兜底；任一可用即完成进度，不让用户干等。
     var sources = [];
-    if (bgm.url) sources.push(bgm.url);
-    if (bgm.fallbackUrl && bgm.fallbackUrl !== bgm.url) sources.push(bgm.fallbackUrl);
+    if (bgm.fallbackUrl) sources.push(bgm.fallbackUrl);
+    if (bgm.fallbackUrl2 && bgm.fallbackUrl2 !== bgm.fallbackUrl) sources.push(bgm.fallbackUrl2);
+    if (bgm.url && sources.indexOf(bgm.url) < 0) sources.push(bgm.url);
 
     function tryFetch(index) {
       if (finished || index >= sources.length || !window.fetch) { complete(); return; }
-      var timer = setTimeout(function () { tryFetch(index + 1); }, 4000);
+      var timer = setTimeout(function () { tryFetch(index + 1); }, 2500);
       window.fetch(sources[index] + (sources[index].indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), { cache: 'force-cache' })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -745,12 +748,12 @@
     var v = [bgm.version, configVersion].filter(Boolean).join('-');
     return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v || String(Date.now()));
   }
-  // 候选音源：同源 -> 图床 -> jsdelivr，任一加载失败自动切下一个
+  // 候选音源：图床 -> jsdelivr -> 同源（GitHub 国内慢，放最后兜底），任一失败自动切下一个
   function musicSources() {
     var list = [];
-    if (bgm.url) list.push(bgm.url);
     if (bgm.fallbackUrl) list.push(bgm.fallbackUrl);
     if (bgm.fallbackUrl2) list.push(bgm.fallbackUrl2);
+    if (bgm.url) list.push(bgm.url);
     return list;
   }
   // 真正开始播放：先尝试有声；被 Chrome 拒绝则静音自动播放（Chrome 明确允许静音），
@@ -798,7 +801,7 @@
   var musicErrorBound = false;
   var musicUnlockBound = false;
   var musicMutedAutoplay = false; // 静音自动播放中，等待用户交互取消静音
-  var musicSourceIndex = 0;       // 当前使用的音源索引（同源 -> 图床 -> jsdelivr）
+  var musicSourceIndex = 0;       // 当前使用的音源索引（图床 -> jsdelivr -> 同源）
   var musicSourcesCache = [];
   function startMusic() {
     musicSourcesCache = musicSources();
