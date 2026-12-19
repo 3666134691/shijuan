@@ -93,7 +93,7 @@
 
     .request-card { position:relative; width:100%; max-width:360px; background:#f59e0b; color:#fff; border-radius:14px; padding:28px 24px; text-align:center; box-shadow:0 18px 50px rgba(180,83,9,.32); animation:modalIn .18s ease; }
     .request-card p { margin:0; font-size:17px; font-weight:600; color:#fff; }
-    .request-card .update-confirm { display:block; margin:20px auto 0; min-width:120px; box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 6px 16px rgba(120,60,0,.25); }
+    .request-card .update-confirm { display:block; margin:20px auto 0; min-width:120px; box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 6px 16px rgba(120,60,0,.25); animation:none; }
     .request-dots { display:flex; justify-content:center; gap:10px; margin-top:20px; }
     .request-dots i { width:12px; height:12px; border-radius:2px; background:#fff; opacity:.25; animation:squareBeat 1.05s infinite ease-in-out; }
     .request-dots i:nth-child(2) { animation-delay:.18s; }
@@ -174,8 +174,9 @@
     .music-toggle { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:20px; box-shadow:0 4px 16px rgba(31,45,80,.2); }
     .music-toggle.music-hint { background:#ff9800; color:#fff; font-weight:700; animation:musicPulse 1.4s ease-in-out infinite; }
     @keyframes musicPulse { 0%,100% { box-shadow:0 4px 16px rgba(255,152,0,.35); } 50% { box-shadow:0 4px 24px rgba(255,152,0,.85); } }
-    .loading-enter { background:#ff9800; color:#fff; padding:14px 28px; font-size:16px; font-weight:700; border-color:#ff9800; }
+    .loading-enter { background:#ff9800; color:#fff; padding:14px 28px; font-size:16px; font-weight:700; border-color:#ff9800; animation:enterPulse 1.6s ease-in-out infinite; }
     .loading-enter:hover { background:#f57c00; border-color:#f57c00; color:#fff; }
+    @keyframes enterPulse { 0%,100% { box-shadow:0 4px 16px rgba(255,152,0,.35); } 50% { box-shadow:0 4px 24px rgba(255,152,0,.85); } }
     .dev-card { position:relative; width:100%; max-width:560px; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); overflow:hidden; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
     .dev-head { background:#1f2937; color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; }
     .dev-head h2 { margin:0; font-size:17px; font-weight:600; }
@@ -694,9 +695,13 @@
     if (bgm.url && sources.indexOf(bgm.url) < 0) sources.push(bgm.url);
     if (bgm.fallbackUrl2 && sources.indexOf(bgm.fallbackUrl2) < 0) sources.push(bgm.fallbackUrl2);
 
+    var latestIndex = -1; // 当前仍在尝试的音源索引（避免旧请求晚到覆盖新音源）
     function tryFetch(index) {
       if (finished || index >= sources.length || !window.fetch) { complete(); return; }
-      var timer = setTimeout(function () { tryFetch(index + 1); }, 2500);
+      latestIndex = index;
+      var timer = setTimeout(function () {
+        if (index === latestIndex) tryFetch(index + 1);
+      }, 2500);
       // 关键：用与播放完全相同的 URL（musicSrc 带版本号）。
       // 预加载阶段就让 audio 元素缓冲这个 URL，点"确定"时音频已就绪，Chrome 才允许有声播放，不再弹"开启声音"。
       var playUrl = musicSrc(sources[index]);
@@ -708,17 +713,38 @@
       window.fetch(playUrl, { cache: 'default' })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
-          if (!response.body || !response.body.getReader) { clearTimeout(timer); complete(); return; }
+          if (index !== latestIndex) return null;
+          if (!response.body || !response.body.getReader) {
+            clearTimeout(timer);
+            preloadedSourceIndex = index;
+            complete();
+            return null;
+          }
           var reader = response.body.getReader();
           function pump() {
             return reader.read().then(function (result) {
-              if (result.done) { clearTimeout(timer); complete(); return; }
+              if (result.done) {
+                if (index !== latestIndex) return;
+                clearTimeout(timer);
+                // 记录实际成功缓冲的音源：点确定时直接从它播放，不再退回前面失败的音源
+                preloadedSourceIndex = index;
+                complete();
+                return;
+              }
               return pump();
             });
           }
-          return pump().catch(function () { clearTimeout(timer); complete(); });
+          return pump().catch(function () {
+            if (index !== latestIndex) return;
+            clearTimeout(timer);
+            tryFetch(index + 1);
+          });
         })
-        .catch(function () { clearTimeout(timer); tryFetch(index + 1); });
+        .catch(function () {
+          if (index !== latestIndex) return;
+          clearTimeout(timer);
+          tryFetch(index + 1);
+        });
     }
 
     if (!sources.length) {
@@ -837,10 +863,13 @@
   var musicMutedAutoplay = false; // 静音自动播放中，等待用户交互取消静音
   var musicSourceIndex = 0;       // 当前使用的音源索引（图床 -> 同源 -> jsdelivr）
   var musicSourcesCache = [];
+  var preloadedSourceIndex = -1;  // 预加载阶段实际成功并缓冲进 audio 的音源索引
   function startMusic() {
     musicSourcesCache = musicSources();
     if (!musicSourcesCache.length) return;
-    musicSourceIndex = 0;
+    // 从预加载实际成功的音源开始播（图床失败时预加载已切到备用源，不能强行退回视频/图床源）
+    musicSourceIndex = (preloadedSourceIndex >= 0 && preloadedSourceIndex < musicSourcesCache.length)
+      ? preloadedSourceIndex : 0;
     var audio = $('bgm');
     if (!musicErrorBound) {
       musicErrorBound = true;
@@ -858,7 +887,7 @@
         }
       });
     }
-    var targetUrl = musicSrc(musicSourcesCache[0]);
+    var targetUrl = musicSrc(musicSourcesCache[musicSourceIndex]);
     // 预加载阶段已把同一 URL 缓冲进 audio 元素，这里不要再重设 src（重设会清空缓冲、
     // 导致 play() 时音频未就绪而被 Chrome 拒绝有声 → 弹"开启声音"）。仅当 URL 不同、或预加载
     // 阶段音频已出错（此时 error 监听还没绑定）才重设，重设会触发 error → 切换下一个音源。
@@ -919,6 +948,7 @@
     musicStarted = false;
     musicMutedAutoplay = false;
     musicSourceIndex = 0;
+    preloadedSourceIndex = -1;
     var audio = $('bgm');
     try { audio.pause(); } catch (e) {}
     audio.muted = false;
