@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10 20:21:53",
+  "generatedAt": "2026-12-19 08:42:18",
   "source": "桌面/试卷清单.docx",
   "papers": [
     {
@@ -98,8 +98,8 @@
   ],
   "version": "2.0.0",
   "bgm": {
-    "url": "https://raw.githubusercontent.com/3666134691/gaollc-assets/main/bgm.mp3",
-    "version": "1797517331",
+    "url": "./bgm.mp3",
+    "version": "1797640938",
     "name": "背景音乐",
     "fallbackUrl": "https://cdn.jsdelivr.net/gh/3666134691/gaollc-assets@main/bgm.mp3"
   },
