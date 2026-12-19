@@ -1224,17 +1224,19 @@
       if (box) box.classList.add('hidden');
     }
   }
-  // 控件加载失败/初始化失败/卡住：隐藏控件本身，保留"验证异常 + 直接登录"出口
+  // 控件加载失败/初始化失败/卡住：不删除验证控件（网络波动时可能只是慢，留给它继续加载），
+  // 只显示"验证异常 + 直接登录"提示条；用户主动点"直接登录"时才会移除/隐藏控件。
   function onTurnstileFailed() {
-    if (!turnstile.enabled || turnstileFailed) return;
-    teardownTurnstileWidget(false);
+    if (!turnstile.enabled) return;
+    if (verifyWatchdog) { clearTimeout(verifyWatchdog); verifyWatchdog = null; }
+    $('turnstileHint').classList.add('hidden');
     $('verifyStuckText').textContent = 'Cloudflare 验证异常，请直接登录';
     $('verifyStuck').classList.remove('hidden');
   }
 
   // 验证卡住看门狗：验证框显示后 10 秒仍无 token（脚本连不上/一直转圈），
-  // 隐藏控件并显示"Cloudflare 验证异常"提示 + 直接登录按钮，避免用户被验证卡死。
-  // 10 秒足够容纳正常验证（通常需 5 秒左右），不会误删还在进行中的验证框。
+  // 显示"Cloudflare 验证异常"提示 + 直接登录按钮（不删除控件，验证若稍后成功自动恢复正常）。
+  // 10 秒足够容纳正常验证（通常需 5 秒左右），不会误伤还在进行中的验证框。
   function armVerifyWatchdog() {
     clearVerifyWatchdog();
     if (!turnstile.enabled || turnstileFailed) return;
