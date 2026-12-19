@@ -495,6 +495,7 @@
   var turnstile = { enabled: false, siteKey: '', verifyUrl: '' };
   var turnstileReady = false;      // 验证框是否已渲染
   var turnstileToken = '';         // 当前验证 token（校验一次后作废，需重新获取）
+  var turnstilePrecheck = null;    // 打勾后后台预校验缓存：{ token, promise }，登录时直接复用，避免现场等待
 
   var state = { account: null, view: 'login', keyword: '', subject: '', paperId: null, page: 0 };
   var papers = [];
@@ -1062,13 +1063,17 @@
   function onTurnstileSuccess(token) {
     turnstileToken = token || '';
     $('turnstileHint').classList.add('hidden');
+    // 打勾即后台预校验：把慢请求藏在用户填密码/点账户的时间里，点登录时直接复用结果
+    precheckTurnstile(turnstileToken);
   }
   function onTurnstileExpired() {
     turnstileToken = '';
+    turnstilePrecheck = null;
     $('turnstileHint').classList.remove('hidden');
   }
   function onTurnstileError() {
     turnstileToken = '';
+    turnstilePrecheck = null;
     $('turnstileHint').textContent = '验证组件出错，请刷新页面重试';
     $('turnstileHint').classList.remove('hidden');
   }
@@ -1094,6 +1099,7 @@
       box.classList.add('hidden');
       turnstileReady = false;
       turnstileToken = '';
+      turnstilePrecheck = null;
       return;
     }
 
@@ -1152,31 +1158,59 @@
   }
 
   // 向 Worker 校验 token；通过返回 true。校验后 token 作废，需重新验证。
+  // 超时缩短到 2.5 秒：因为校验在打勾时就后台预跑了，用户感知不到这段等待；
+  // 即使现场校验也最多 2.5 秒，配合故障放行，绝不会卡住登录。
   function verifyTurnstileToken(token) {
     return new Promise(function (resolve) {
       if (!turnstile.enabled || !turnstile.verifyUrl) { resolve(true); return; }
       if (!token) { resolve(false); return; }
       // 故障放行保险：校验服务连不上、超时或出错时一律放行，绝不因网络问题把真人锁在外面。
       // 只有服务端明确返回 success:false（token 确实无效）时才拒绝。
-      var timer = setTimeout(function () { resolve(true); }, 8000);
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        resolve(true);
+      }, 2500);
       fetch(turnstile.verifyUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: token })
       }).then(function (r) { return r.json(); })
         .then(function (data) {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
           resolve(!!(data && data.success));
         }).catch(function () {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
           resolve(true); // 网络故障：放行，保证能登录
         });
     });
   }
 
+  // 打勾成功后立即后台预校验，并把 Promise 缓存起来。
+  // 用户随后填账号密码、点账户的几秒里校验已经在跑，点登录时结果往往已就绪 → 秒进。
+  function precheckTurnstile(token) {
+    turnstilePrecheck = null;
+    if (!turnstile.enabled || !turnstile.verifyUrl || !token) return;
+    turnstilePrecheck = { token: token, promise: verifyTurnstileToken(token) };
+  }
+
+  // 登录取校验结果：复用与当前 token 匹配的预校验；否则现场校验兜底。
+  function takeTurnstileResult(token) {
+    if (turnstilePrecheck && turnstilePrecheck.token === token && turnstilePrecheck.promise) {
+      return turnstilePrecheck.promise;
+    }
+    return verifyTurnstileToken(token);
+  }
+
   // 消费当前 token 并重置验证框（每次登录后强制重新验证）
   function resetTurnstile() {
     turnstileToken = '';
+    turnstilePrecheck = null;
     if (turnstileReady && window.turnstile && typeof window.turnstile.reset === 'function') {
       try { window.turnstile.reset('#turnstileWidget'); } catch (e) {}
     }
@@ -1252,8 +1286,8 @@
     requestBusy = true;
     showRequest();
     var token = turnstileToken;
-    // 先做人机校验，再执行账号密码校验；两步都过才登录
-    verifyTurnstileToken(token).then(function (ok) {
+    // 先做人机校验（复用打勾时的后台预校验结果），再执行账号密码校验；两步都过才登录
+    takeTurnstileResult(token).then(function (ok) {
       if (!ok) {
         hideRequest();
         requestBusy = false;
@@ -1286,7 +1320,7 @@
       requestBusy = true;
       showRequest();
       var token = turnstileToken;
-      verifyTurnstileToken(token).then(function (ok) {
+      takeTurnstileResult(token).then(function (ok) {
         if (!ok) {
           hideRequest();
           requestBusy = false;
