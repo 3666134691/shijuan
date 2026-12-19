@@ -65,6 +65,15 @@
     .overlay { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; }
     .overlay-backdrop { position:absolute; inset:0; background:rgba(15,23,42,.5); animation:fadeIn .18s ease; }
     .loading-card { position:relative; width:100%; max-width:620px; background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(15,23,42,.25); overflow:hidden; animation:modalIn .22s cubic-bezier(.2,0,.2,1); }
+    /* 首次进入的加载页：铺满整个屏幕（公告查看模式仍用卡片，不加这个类） */
+    .overlay.loading-fullscreen { padding:0; }
+    .overlay.loading-fullscreen .overlay-backdrop { display:none; }
+    .overlay.loading-fullscreen .loading-card { max-width:none; width:100%; height:100%; border-radius:0; box-shadow:none; animation:none; display:flex; flex-direction:column; }
+    .overlay.loading-fullscreen .loading-body { flex:1 1 auto; display:flex; flex-direction:column; }
+    .overlay.loading-fullscreen .loading-announce-content { flex:1 1 auto; max-height:none; }
+    .overlay.loading-fullscreen .loading-head { padding:22px 6vw; }
+    .overlay.loading-fullscreen .loading-body { padding:26px 6vw; }
+    .overlay.loading-fullscreen .loading-foot { padding:0 6vw 28px; }
     .loading-head { background:#2f4fc4; color:#fff; padding:18px 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
     .loading-head h2 { margin:0; font-size:18px; font-weight:600; }
     .version-badge { display:inline-block; padding:2px 10px; border-radius:20px; background:rgba(255,255,255,.18); font-size:12px; white-space:nowrap; }
@@ -609,6 +618,7 @@
   function showLoadingCheck() {
     loadingMode = 'check';
     loadingStart = Date.now();
+    $('loadingPage').classList.add('loading-fullscreen');
     $('loadingPage').classList.remove('hidden');
     $('loadingProgress').classList.remove('hidden');
     $('loadingCloseBtn').classList.add('hidden');
@@ -623,6 +633,7 @@
 
   function showLoadingView() {
     loadingMode = 'view';
+    $('loadingPage').classList.remove('loading-fullscreen');
     $('loadingPage').classList.remove('hidden');
     $('loadingProgress').classList.add('hidden');
     $('loadingWarning').classList.add('hidden');
@@ -635,19 +646,29 @@
     $('loadingPage').classList.add('hidden');
   }
 
-  // 真实下载进度：优先用 fetch 读取音乐资源的字节推进 40%→100%，
-  // 拿不到流或被拦截时退化为平滑推进，绝不让用户干等固定秒数。
+  // 下载进度：图床响应不带 content-length，无法算真实字节百分比。
+  // 改为「读流完成即 100% + 过程中平滑推进」，保证进度条一直动、下载完立刻到顶，绝不卡在低位。
   function preloadResources(onProgress, onDone) {
     var finished = false;
-    var startAt = Date.now();
+    var smoothPct = 40;
+    var smoothTimer = null;
     function complete() {
       if (finished) return;
       finished = true;
+      if (smoothTimer) clearInterval(smoothTimer);
       onProgress(100);
       onDone();
     }
     // 兜底：无论网络如何，最长 LOAD_MAX_MS 后强制完成
     setTimeout(complete, LOAD_MAX_MS);
+    // 平滑推进器：40% 起逐步爬向 90%，让进度条持续可见地前进；真正下载完会直接跳到 100%
+    smoothTimer = setInterval(function () {
+      if (finished) return;
+      if (smoothPct < 90) {
+        smoothPct += Math.max(0.6, (90 - smoothPct) * 0.08);
+        onProgress(smoothPct);
+      }
+    }, 120);
 
     // 图床优先：GitHub 同源在国内慢（可能卡十几秒），图床快得多。
     // 顺序：图床 -> 同源(GitHub)兜底 -> jsdelivr 最后兜底；图床失败即用 GitHub。
@@ -659,20 +680,15 @@
     function tryFetch(index) {
       if (finished || index >= sources.length || !window.fetch) { complete(); return; }
       var timer = setTimeout(function () { tryFetch(index + 1); }, 2500);
-      window.fetch(sources[index] + (sources[index].indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), { cache: 'force-cache' })
+      // 不加随机时间戳：允许命中浏览器缓存，二次访问秒开；靠读流结束判断真正下载完成。
+      window.fetch(sources[index], { cache: 'default' })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
-          var total = 0;
-          try { total = Number(response.headers && response.headers.get('content-length')) || 0; } catch (e) {}
-          if (!response.body || !response.body.getReader || !total) throw new Error('no stream');
+          if (!response.body || !response.body.getReader) { clearTimeout(timer); complete(); return; }
           var reader = response.body.getReader();
-          var loaded = 0;
           function pump() {
             return reader.read().then(function (result) {
               if (result.done) { clearTimeout(timer); complete(); return; }
-              loaded += result.value.length;
-              var pct = 40 + Math.round(loaded / total * 60);
-              onProgress(Math.min(99, pct));
               return pump();
             });
           }
@@ -682,13 +698,7 @@
     }
 
     if (!sources.length) {
-      // 没有音乐配置：平滑推进到 100%
-      var p = 40;
-      var smooth = setInterval(function () {
-        p += 12;
-        onProgress(Math.min(100, p));
-        if (p >= 100) { clearInterval(smooth); setTimeout(complete, 150); }
-      }, 120);
+      complete();
     } else {
       tryFetch(0);
     }
