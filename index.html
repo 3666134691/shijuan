@@ -1232,8 +1232,9 @@
     $('verifyStuck').classList.remove('hidden');
   }
 
-  // 验证卡住看门狗：验证框显示后 4.5 秒仍无 token（脚本连不上/一直转圈），
+  // 验证卡住看门狗：验证框显示后 10 秒仍无 token（脚本连不上/一直转圈），
   // 隐藏控件并显示"Cloudflare 验证异常"提示 + 直接登录按钮，避免用户被验证卡死。
+  // 10 秒足够容纳正常验证（通常需 5 秒左右），不会误删还在进行中的验证框。
   function armVerifyWatchdog() {
     clearVerifyWatchdog();
     if (!turnstile.enabled || turnstileFailed) return;
@@ -1241,7 +1242,7 @@
       if (!turnstileToken && !state.account) {
         onTurnstileFailed();
       }
-    }, 4500);
+    }, 10000);
   }
   function clearVerifyWatchdog() {
     if (verifyWatchdog) { clearTimeout(verifyWatchdog); verifyWatchdog = null; }
@@ -1333,6 +1334,9 @@
         theme: 'light'
       });
       turnstileReady = true;
+      // 验证框真正渲染成功后再重新计时：给 Cloudflare 挑战留足时间（通常 5 秒左右），
+      // 不会因为脚本加载慢、挑战还没开始就被看门狗误删。
+      armVerifyWatchdog();
     } catch (e) {
       // 初始化失败：不再重试加载控件
       onTurnstileFailed();
