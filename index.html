@@ -914,6 +914,16 @@
     requestBusy = false;
     $('requestWindow').classList.add('hidden');
   }
+  // 统一的"查询中"包装：任何需要读取/加载数据的交互都弹加载窗口，保证体验一致。
+  // 若已有请求在进行则忽略，避免重复触发。
+  function withRequest(action) {
+    if (requestBusy) return;
+    showRequest();
+    setTimeout(function () {
+      hideRequest();
+      if (typeof action === 'function') action();
+    }, REQUEST_DELAY);
+  }
 
   function show(view) {
     state.view = view;
@@ -1383,16 +1393,20 @@
     if (button) requestQuickLogin(button.getAttribute('data-account'));
   });
   function searchByKeyword() {
-    state.keyword = $('keyword').value;
-    state.subject = '';
-    $('subjectSelect').value = '';
-    renderHome();
+    withRequest(function () {
+      state.keyword = $('keyword').value;
+      state.subject = '';
+      $('subjectSelect').value = '';
+      renderHome();
+    });
   }
   function queryBySubject() {
-    state.subject = $('subjectSelect').value;
-    state.keyword = '';
-    $('keyword').value = '';
-    renderHome();
+    withRequest(function () {
+      state.subject = $('subjectSelect').value;
+      state.keyword = '';
+      $('keyword').value = '';
+      renderHome();
+    });
   }
   $('searchBtn').addEventListener('click', searchByKeyword);
   $('keyword').addEventListener('keydown', function (event) {
@@ -1400,9 +1414,11 @@
   });
   $('queryBtn').addEventListener('click', queryBySubject);
   $('clearBtn').addEventListener('click', function () {
-    state.keyword = ''; state.subject = '';
-    $('keyword').value = ''; $('subjectSelect').value = '';
-    renderHome();
+    withRequest(function () {
+      state.keyword = ''; state.subject = '';
+      $('keyword').value = ''; $('subjectSelect').value = '';
+      renderHome();
+    });
   });
   $('paperGrid').addEventListener('click', function (event) {
     var button = event.target && event.target.closest ? event.target.closest('.view-btn') : null;
@@ -1412,7 +1428,7 @@
     var button = event.target && event.target.closest ? event.target.closest('.page-jump') : null;
     if (!button) return;
     var page = Number(button.getAttribute('data-page'));
-    if (!isNaN(page) && page >= 0) { state.page = page; renderPage(); }
+    if (!isNaN(page) && page >= 0) { withRequest(function () { state.page = page; renderPage(); }); }
   });
   $('backBtn').addEventListener('click', function () { show('home'); });
   $('homeBtn').addEventListener('click', function () { show('home'); });
@@ -1445,12 +1461,12 @@
     }, 600);
   });
   $('prevBtn').addEventListener('click', function () {
-    if (state.page > 0) { state.page -= 1; renderPage(); }
+    if (state.page > 0) { withRequest(function () { state.page -= 1; renderPage(); }); }
   });
   $('nextBtn').addEventListener('click', function () {
     var paper = currentPaper();
     var images = paper && paper.images ? paper.images : [];
-    if (state.page < images.length - 1) { state.page += 1; renderPage(); }
+    if (state.page < images.length - 1) { withRequest(function () { state.page += 1; renderPage(); }); }
   });
   function printPage() { try { window.print(); } catch (e) {} }
   $('printBtn').addEventListener('click', printPage);
