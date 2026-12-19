@@ -90,6 +90,7 @@
 
     .request-card { position:relative; width:100%; max-width:360px; background:#f59e0b; color:#fff; border-radius:14px; padding:28px 24px; text-align:center; box-shadow:0 18px 50px rgba(180,83,9,.32); animation:modalIn .18s ease; }
     .request-card p { margin:0; font-size:17px; font-weight:600; color:#fff; }
+    .request-card .update-confirm { display:block; margin:20px auto 0; min-width:120px; box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 6px 16px rgba(120,60,0,.25); }
     .request-dots { display:flex; justify-content:center; gap:10px; margin-top:20px; }
     .request-dots i { width:12px; height:12px; border-radius:2px; background:#fff; opacity:.25; animation:squareBeat 1.05s infinite ease-in-out; }
     .request-dots i:nth-child(2) { animation-delay:.18s; }
@@ -255,7 +256,8 @@
   <div class="overlay-backdrop"></div>
   <div class="request-card">
     <p id="updateNoticeText">数据发生变化，你被迫下线</p>
-    <div class="request-dots"><i></i><i></i><i></i></div>
+    <div class="request-dots" id="updateNoticeDots"><i></i><i></i><i></i></div>
+    <button class="btn loading-enter update-confirm hidden" id="updateConfirmBtn" type="button">确定</button>
   </div>
 </div>
 
@@ -907,6 +909,31 @@
     showMusicButton('播放音乐');
     startMusic();
   }
+  // 数据变化弹窗点"确定"：关闭弹窗并让音乐从当前进度继续，绝不从头播。
+  // 不重设 audio.src（重设会从头缓冲），仅在确实暂停时调用 play()。
+  function resumeMusic() {
+    $('updateNotice').classList.add('hidden');
+    if (!musicSourcesCache.length) musicSourcesCache = musicSources();
+    var audio = $('bgm');
+    if (!audio || !audio.getAttribute('src')) return;
+    // 静音待解锁状态：借这次真实点击取消静音、正常出声
+    if (musicMutedAutoplay) {
+      audio.muted = false;
+      musicMutedAutoplay = false;
+      hideMusicButton();
+    }
+    if (audio.paused) {
+      var result;
+      try { result = audio.play(); } catch (e) { result = null; }
+      if (result && typeof result.then === 'function') {
+        result.then(function () { hideMusicButton(); }).catch(function () { showMusicButton('开启声音'); });
+      } else {
+        showMusicButton('播放音乐');
+      }
+    } else {
+      hideMusicButton();
+    }
+  }
 
   function showRequest() {
     requestBusy = true;
@@ -1439,6 +1466,7 @@
   $('noticeLink').addEventListener('click', showLoadingView);
   $('checkUpdateBtn').addEventListener('click', checkVersionManually);
   $('checkUpdateLoginBtn').addEventListener('click', checkVersionManually);
+  $('updateConfirmBtn').addEventListener('click', resumeMusic);
   $('loadingCloseBtn').addEventListener('click', closeLoading);
   $('menuToggle').addEventListener('click', function () {
     var shell = $('appShell');
@@ -1612,17 +1640,32 @@
     return String(data && data.version || '') + '|' + String(data && data.generatedAt || '');
   }
 
-  function showUpdateNotice(text) {
+  function showUpdateNotice(text, withConfirm) {
     $('updateNoticeText').textContent = text || '数据发生变化，你被迫下线';
+    var confirmBtn = $('updateConfirmBtn');
+    var dots = $('updateNoticeDots');
+    if (withConfirm) {
+      // 数据变化：显示"确定"按钮，不自动关闭，等用户点确定恢复播放
+      if (confirmBtn) confirmBtn.classList.remove('hidden');
+      if (dots) dots.classList.add('hidden');
+      clearTimeout(showUpdateNotice._timer);
+    } else {
+      // 普通提示（检查更新/开发者模拟）：与原来一致，2.5 秒自动关闭
+      if (confirmBtn) confirmBtn.classList.add('hidden');
+      if (dots) dots.classList.remove('hidden');
+      clearTimeout(showUpdateNotice._timer);
+      showUpdateNotice._timer = setTimeout(function () { $('updateNotice').classList.add('hidden'); }, 2500);
+    }
     $('updateNotice').classList.remove('hidden');
-    clearTimeout(showUpdateNotice._timer);
-    showUpdateNotice._timer = setTimeout(function () { $('updateNotice').classList.add('hidden'); }, 2500);
   }
   function handleDataChanged(newData) {
-    // 应用最新数据，并让音乐/通知随版本指纹一起强制刷新
+    // 应用最新数据与新指纹，但音乐不中断、不从头播：
+    // 不调用 reloadMusic（它会 pause + removeAttribute('src') + 从头加载），
+    // 也不重设 audio.src，让当前音频自然继续循环播放，用户体验不打断。
     currentFingerprint = fingerprintOf(newData);
     applyConfig(newData);
-    reloadMusic();
+    // 同步音源缓存到新配置，供后续音源出错切换时使用；当前播放不受影响
+    musicSourcesCache = musicSources();
     // 清除登录态，强制回到第一个界面（登录页）重新登录
     unpersist();
     state.account = null;
@@ -1634,8 +1677,8 @@
     $('password').value = '';
     $('loginError').textContent = '';
     show('login');
-    // 短暂展示橙色提示后自动关闭
-    showUpdateNotice();
+    // 弹出带"确定"按钮的提示，用户点确定后恢复/继续播放
+    showUpdateNotice('数据发生变化，你被迫下线', true);
   }
 
   function checkVersion() {
