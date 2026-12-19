@@ -134,6 +134,11 @@
       "dad",
       "mum",
       "Google"
-    ]
+    ],
+    "turnstile": {
+      "enabled": false,
+      "siteKey": "",
+      "verifyUrl": ""
+    }
   }
 }
