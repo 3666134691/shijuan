@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GaoLLC试卷网 v2.0</title>
+  <title>GaoLLC试卷网 v2.1</title>
   <style>
     :root { --bg:#f4f6fb; --surface:#fff; --border:#e3e8f0; --text:#1f2937; --muted:#6b7280; --primary:#2f5fd7; --primary-dark:#2249ab; --primary-soft:#eaf0ff; --danger:#c0392b; --success:#18864b; --radius:12px; --shadow:0 2px 10px rgba(31,45,80,.06); }
     * { box-sizing:border-box; }
@@ -227,7 +227,7 @@
   <div class="loading-card">
     <div class="loading-head">
       <h2 id="loadingTitle">欢迎访问 GaoLLC试卷网</h2>
-      <span class="version-badge" id="loadingVersion">版本 v2.0</span>
+      <span class="version-badge" id="loadingVersion">版本 v2.1</span>
     </div>
     <div class="loading-body">
       <h3 class="loading-announce-title" id="loadingAnnouncementTitle">公告</h3>
@@ -290,10 +290,10 @@
 
 <div id="view-login" class="view login-shell login-page hidden">
   <section class="brand-panel">
-    <h1>GaoLLC试卷网 <span class="version-badge">v2.0</span></h1>
+    <h1>GaoLLC试卷网 <span class="version-badge">v2.1</span></h1>
     <p class="brand-tagline">欢迎回来</p>
     <div class="brand-lines"><span></span><span></span><span></span></div>
-    <p class="brand-foot">GaoLLCWEB试卷资源管理平台 · v2.0</p>
+    <p class="brand-foot">GaoLLCWEB试卷资源管理平台 · v2.1</p>
   </section>
   <section class="login-panel">
     <form class="login-card" id="loginForm" novalidate>
@@ -331,7 +331,7 @@
 <div id="view-home" class="view hidden">
   <div class="watermark" id="homeWatermark" aria-hidden="true"></div>
   <header class="topbar">
-    <div class="topbar-brand">GaoLLC试卷网 <span class="small muted">v2.0</span><button class="btn btn-ghost brand-update-btn" id="checkUpdateBtn" type="button" title="检查版本更新">检查更新</button></div>
+    <div class="topbar-brand">GaoLLC试卷网 <span class="small muted">v2.1</span><button class="btn btn-ghost brand-update-btn" id="checkUpdateBtn" type="button" title="检查版本更新">检查更新</button></div>
     <div class="topbar-search">
       <input class="input" id="keyword" type="search" placeholder="搜索试卷名称或学科关键词">
       <button class="btn btn-primary" id="searchBtn">搜索</button>
@@ -423,7 +423,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.0.1';
+  var APP_VERSION = '2.1.0';
   var SESSION_KEY = 'gaollc_session';
   var REQUEST_DELAY = 600;
   var ANNOUNCE_SECONDS = 3;   // 资源加载完成后，公告停留时间
