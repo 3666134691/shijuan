@@ -847,47 +847,78 @@
   // 真正开始播放：先尝试有声；被 Chrome 拒绝则静音自动播放（Chrome 明确允许静音），
   // 静音成功时显示醒目"开启声音"按钮，用户点按钮或页面任意处即解除静音出声。
   function playCurrentSource(audio) {
+    var settled = false;
+    // 慢网看门狗：play() 在缓冲不足时会长期 pending（既不 resolve 也不 reject）。
+    // 3 秒仍无结果就判定"卡住"，显示播放按钮给用户明确反馈，而不是无声也无按钮。
+    var watchdog = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      showMusicButton('播放音乐');
+    }, 3000);
     var result;
     try { result = audio.play(); } catch (e) { result = null; }
     if (result && typeof result.then === 'function') {
       result.then(function () {
+        if (settled) return;
+        settled = true; clearTimeout(watchdog);
         // 有声播放成功（用户已有交互/站点媒体参与度高）
         musicMutedAutoplay = false;
         hideMusicButton();
       }).catch(function () {
+        if (settled) return;
+        settled = true; clearTimeout(watchdog);
         startMutedPlayback(audio);
       });
     } else if (result) {
+      if (settled) return;
+      settled = true; clearTimeout(watchdog);
       musicMutedAutoplay = false;
       hideMusicButton();
     } else {
+      if (settled) return;
+      settled = true; clearTimeout(watchdog);
       startMutedPlayback(audio);
     }
   }
   // 静音兜底播放：这是安卓 Chrome 上能实现"后台自动播放"的可靠方式
   function startMutedPlayback(audio) {
     audio.muted = true;
+    var settled = false;
+    var watchdog = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      showMusicButton('播放音乐'); // 静音也卡在缓冲，给按钮让用户手动
+    }, 3000);
     var mutedResult;
     try { mutedResult = audio.play(); } catch (e) { mutedResult = null; }
     if (mutedResult && typeof mutedResult.then === 'function') {
       mutedResult.then(function () {
+        if (settled) return;
+        settled = true; clearTimeout(watchdog);
         musicMutedAutoplay = true;
         // 关键修复：静音时保留醒目的"开启声音"入口，而不是隐藏按钮
         showMusicButton('开启声音');
       }).catch(function () {
+        if (settled) return;
+        settled = true; clearTimeout(watchdog);
         musicMutedAutoplay = false;
         showMusicButton('播放音乐'); // 连静音也失败，等待手动点击
       });
     } else if (mutedResult) {
+      if (settled) return;
+      settled = true; clearTimeout(watchdog);
       musicMutedAutoplay = true;
       showMusicButton('开启声音');
     } else {
+      if (settled) return;
+      settled = true; clearTimeout(watchdog);
       musicMutedAutoplay = false;
       showMusicButton('播放音乐');
     }
   }
   var musicErrorBound = false;
   var musicUnlockBound = false;
+  var musicPlayingBound = false;  // 常驻 playing 监听是否已绑定
   var musicMutedAutoplay = false; // 静音自动播放中，等待用户交互取消静音
   var musicSourceIndex = 0;       // 当前使用的音源索引（加速源 -> 同源兜底）
   var musicSourcesCache = [];
@@ -914,12 +945,29 @@
           showMusicButton('播放音乐');
         }
       });
+      // 真正开始播放（含慢网缓冲完成后延迟恢复）即隐藏按钮。
+      // 慢网下 play() 可能 pending，看门狗先显示按钮；数据到位后 playing 事件触发，自动收起。
+      audio.addEventListener('playing', function () {
+        if (!audio.paused && !audio.muted) {
+          musicMutedAutoplay = false;
+          hideMusicButton();
+        }
+      });
     }
     var targetUrl = musicSrc(musicSourcesCache[musicSourceIndex]);
-    // 预加载阶段已把同一 URL 缓冲进 audio 元素，这里不要再重设 src（重设会清空缓冲、
-    // 导致 play() 时音频未就绪而被 Chrome 拒绝有声 → 弹"开启声音"）。仅当 URL 不同、或预加载
-    // 阶段音频已出错（此时 error 监听还没绑定）才重设，重设会触发 error → 切换下一个音源。
-    if (audio.error || audio.getAttribute('src') !== targetUrl) audio.src = targetUrl;
+    // 慢网关键修复：预加载阶段已把某个音源缓冲进 audio 元素（哪怕只缓冲了一部分、
+    // preloadedSourceIndex 仍是 -1），此时绝不能因为"算出的目标 src 与当前不同"就重设 src——
+    // 重设会丢弃已下载的字节从头再来，越慢越死（Fiddler 里两个源各下一半就是这个原因）。
+    // 只要 audio 已有 src 且未出错，就沿用当前缓冲；仅在确实无 src 或已出错时才重设。
+    var currentSrc = audio.getAttribute('src');
+    if (audio.error || !currentSrc) {
+      audio.src = targetUrl;
+    } else {
+      // 反推当前正在缓冲的 src 对应哪个音源，供后续 error 切换用正确索引
+      for (var i = 0; i < musicSourcesCache.length; i++) {
+        if (currentSrc === musicSrc(musicSourcesCache[i])) { musicSourceIndex = i; break; }
+      }
+    }
     // 关键：进入时强制有声。若之前处于静音自动播放状态，play() 虽成功但仍是静音，
     // 而 playCurrentSource 会误判为成功并隐藏"开启声音"按钮 → 用户看到"点了确定却没声音"。
     // 这里在用户手势（点确定/空格）中取消静音，保证立即出声。
@@ -1803,7 +1851,8 @@
       security = data.security;
     }
     renderQuickLogins();
-    applyTurnstile();
+    // 人机验证控件初始化失败（如 Cloudflare 脚本异常）不应阻断公告与试卷渲染
+    try { applyTurnstile(); } catch (e) { console.error('turnstile init failed', e); }
     fillLoadingAnnouncement();
   }
 
