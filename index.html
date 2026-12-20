@@ -93,7 +93,7 @@
 
     .request-card { position:relative; width:100%; max-width:360px; background:#f59e0b; color:#fff; border-radius:14px; padding:28px 24px; text-align:center; box-shadow:0 18px 50px rgba(180,83,9,.32); animation:modalIn .18s ease; }
     .request-card p { margin:0; font-size:17px; font-weight:600; color:#fff; }
-    .request-card .update-confirm { display:block; margin:20px auto 0; min-width:120px; box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 6px 16px rgba(120,60,0,.25); animation:none; }
+    .request-card .update-confirm { display:block; margin:20px auto 0; min-width:120px; box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 6px 16px rgba(120,60,0,.25); }
     .request-dots { display:flex; justify-content:center; gap:10px; margin-top:20px; }
     .request-dots i { width:12px; height:12px; border-radius:2px; background:#fff; opacity:.25; animation:squareBeat 1.05s infinite ease-in-out; }
     .request-dots i:nth-child(2) { animation-delay:.18s; }
@@ -666,22 +666,104 @@
     $('loadingPage').classList.add('hidden');
   }
 
-  // 下载进度：图床响应不带 content-length，无法算真实字节百分比。
-  // 改为「读流完成即 100% + 过程中平滑推进」，保证进度条一直动、下载完立刻到顶，绝不卡在低位。
+  // 预加载与进度：直接让 <audio> 流式缓冲（只发 1 个媒体请求），不再用 fetch 二次下载。
+  // 旧实现同时 fetch + 反复改 audio.src，并在 2.5 秒就切下一个音源：慢网/低配电脑上
+  // 每次切源都会中断正在下载的音频（Network 里同一个 bgm 被请求多次），点确定后自然一直没声音。
+  // 现在只在「真正出错」或「连续 5 秒毫无进展」时才切下一个音源，慢但仍在下载的不会被打断。
   function preloadResources(onProgress, onDone) {
     var finished = false;
     var smoothPct = 40;
     var smoothTimer = null;
+    var maxTimer = null;
+    var stallTimer = null;
+    var sources = musicSources();
+    var audio = $('bgm');
+    var sourceIndex = 0;
+    var STALL_MS = 5000;
+
+    function clearTimers() {
+      if (smoothTimer) { clearInterval(smoothTimer); smoothTimer = null; }
+      if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+      if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+    }
+    function detach() {
+      if (!audio) return;
+      audio.removeEventListener('loadedmetadata', onMeta);
+      audio.removeEventListener('progress', onProgressEvent);
+      audio.removeEventListener('canplay', onCanPlay);
+      audio.removeEventListener('canplaythrough', onCanPlay);
+      audio.removeEventListener('error', onAudioError);
+    }
     function complete() {
       if (finished) return;
       finished = true;
-      if (smoothTimer) clearInterval(smoothTimer);
+      clearTimers();
+      detach();
       onProgress(100);
       onDone();
     }
-    // 兜底：无论网络如何，最长 LOAD_MAX_MS 后强制完成
-    setTimeout(complete, LOAD_MAX_MS);
-    // 平滑推进器：40% 起逐步爬向 90%，让进度条持续可见地前进；真正下载完会直接跳到 100%
+    function loadSource(index) {
+      if (finished || !audio || index >= sources.length) { complete(); return; }
+      audio.src = musicSrc(sources[index]);
+      try { audio.load(); } catch (e) {}
+      armStall();
+    }
+    function armStall() {
+      if (finished) return;
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(function () {
+        if (finished) return;
+        if (sourceIndex < sources.length - 1) {
+          sourceIndex += 1;
+          loadSource(sourceIndex);
+        } else {
+          complete();
+        }
+      }, STALL_MS);
+    }
+    function bufferPercent() {
+      try {
+        if (audio && isFinite(audio.duration) && audio.duration > 0 && audio.buffered && audio.buffered.length) {
+          var end = audio.buffered.end(audio.buffered.length - 1);
+          return Math.max(0, Math.min(1, end / audio.duration));
+        }
+      } catch (e) {}
+      return -1;
+    }
+    function onMeta() {
+      if (!finished) armStall();
+    }
+    function onProgressEvent() {
+      if (finished) return;
+      armStall();
+      var frac = bufferPercent();
+      if (frac >= 0) {
+        var pct = Math.min(98, 40 + frac * 58);
+        if (pct > smoothPct) { smoothPct = pct; onProgress(smoothPct); }
+        if (frac >= 0.98) {
+          preloadedSourceIndex = sourceIndex;
+          complete();
+        }
+      }
+    }
+    function onCanPlay() {
+      if (finished) return;
+      preloadedSourceIndex = sourceIndex;
+      complete();
+    }
+    function onAudioError() {
+      if (finished) return;
+      if (sourceIndex < sources.length - 1) {
+        sourceIndex += 1;
+        loadSource(sourceIndex);
+      } else {
+        complete();
+      }
+    }
+
+    // 兜底：无论网络如何，最长 LOAD_MAX_MS 后强制完成（音频会继续在后台缓冲）
+    maxTimer = setTimeout(complete, LOAD_MAX_MS);
+    // 平滑推进器：40% 起逐步爬向 90%，避免进度条在缓冲期间静止；真实缓冲进度更高时会追上
     smoothTimer = setInterval(function () {
       if (finished) return;
       if (smoothPct < 90) {
@@ -690,70 +772,14 @@
       }
     }, 120);
 
-    // 音源顺序：配置的加速源（fallbackUrl / fallbackUrl2，如 jsDelivr）优先，
-    // GitHub 同源在国内慢，放最后兜底。
-    var sources = [];
-    if (bgm.fallbackUrl) sources.push(bgm.fallbackUrl);
-    if (bgm.fallbackUrl2 && sources.indexOf(bgm.fallbackUrl2) < 0) sources.push(bgm.fallbackUrl2);
-    if (bgm.url && sources.indexOf(bgm.url) < 0) sources.push(bgm.url);
-
-    var latestIndex = -1; // 当前仍在尝试的音源索引（避免旧请求晚到覆盖新音源）
-    function tryFetch(index) {
-      if (finished || index >= sources.length || !window.fetch) { complete(); return; }
-      latestIndex = index;
-      var timer = setTimeout(function () {
-        if (index === latestIndex) tryFetch(index + 1);
-      }, 2500);
-      // 关键：用与播放完全相同的 URL（musicSrc 带版本号）。
-      // 预加载阶段就让 audio 元素缓冲这个 URL，点"确定"时音频已就绪，Chrome 才允许有声播放，不再弹"开启声音"。
-      var playUrl = musicSrc(sources[index]);
-      var audio = $('bgm');
-      if (audio && audio.getAttribute('src') !== playUrl) {
-        audio.src = playUrl;
-        try { audio.load(); } catch (e) {}
-      }
-      window.fetch(playUrl, { cache: 'default' })
-        .then(function (response) {
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          if (index !== latestIndex) return null;
-          if (!response.body || !response.body.getReader) {
-            clearTimeout(timer);
-            preloadedSourceIndex = index;
-            complete();
-            return null;
-          }
-          var reader = response.body.getReader();
-          function pump() {
-            return reader.read().then(function (result) {
-              if (result.done) {
-                if (index !== latestIndex) return;
-                clearTimeout(timer);
-                // 记录实际成功缓冲的音源：点确定时直接从它播放，不再退回前面失败的音源
-                preloadedSourceIndex = index;
-                complete();
-                return;
-              }
-              return pump();
-            });
-          }
-          return pump().catch(function () {
-            if (index !== latestIndex) return;
-            clearTimeout(timer);
-            tryFetch(index + 1);
-          });
-        })
-        .catch(function () {
-          if (index !== latestIndex) return;
-          clearTimeout(timer);
-          tryFetch(index + 1);
-        });
-    }
-
-    if (!sources.length) {
-      complete();
-    } else {
-      tryFetch(0);
-    }
+    if (!sources.length || !audio) { complete(); return; }
+    preloadedSourceIndex = -1;
+    audio.addEventListener('loadedmetadata', onMeta);
+    audio.addEventListener('progress', onProgressEvent);
+    audio.addEventListener('canplay', onCanPlay);
+    audio.addEventListener('canplaythrough', onCanPlay);
+    audio.addEventListener('error', onAudioError);
+    loadSource(0);
   }
 
   // 判断是否为触屏/移动设备（用 UA + 触摸能力，避免把带触摸的笔记本误判）
